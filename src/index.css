@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, ::before, ::after {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    max-width: 100vw;
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  body {
+    @apply bg-cream text-brandText antialiased font-medium;
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    color: #1A1616;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    max-width: 100vw;
+  }
+
+  /* Solid weighted headings with Roboto font */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+    color: inherit;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    font-weight: 500;
+  }
+
+  b, strong {
+    font-weight: 700;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    font-weight: 600;
+  }
+
+  table th {
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  table td {
+    font-weight: 500;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #FFF8EF;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #C6A15B;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9E7E3C;
+  }
+}
+
+@layer utilities {
+  .gold-gradient {
+    background: linear-gradient(135deg, #DFD1B7 0%, #C6A15B 50%, #9E7E3C 100%);
+  }
+  .gold-text-gradient {
+    background: linear-gradient(135deg, #C6A15B 0%, #E2C78E 50%, #9E7E3C 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .maroon-gradient {
+    background: linear-gradient(135deg, #83273B 0%, #681B2C 50%, #42101E 100%);
+  }
+  
+  /* Weighted typography helpers with Roboto font */
+  .font-weighted-title {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .font-weighted-kpi {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .font-weighted-sub {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  @keyframes spin-slow {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .animate-spin-slow {
+    animation: spin-slow 28s linear infinite;
+  }
+
+  @keyframes spin-turntable {
+    from {
+      transform: scaleY(0.28) rotate(0deg);
+    }
+    to {
+      transform: scaleY(0.28) rotate(360deg);
+    }
+  }
+
+  .animate-spin-turntable {
+    animation: spin-turntable 28s linear infinite;
+  }
+
+  /* Right-to-Left Continuous Marquee Animation */
+  @keyframes marquee-left {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(-50%);
+    }
+  }
+
+  .animate-marquee-left {
+    display: flex;
+    width: max-content;
+    animation: marquee-left 36s linear infinite;
+  }
+
+  .animate-marquee-left:hover {
+    animation-play-state: paused;
+  }
+}
