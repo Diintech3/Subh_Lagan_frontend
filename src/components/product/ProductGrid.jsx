@@ -11,15 +11,15 @@ const ProductGrid = ({
 }) => {
   const { isOpen: isSplitOpen } = useTryOn();
   const gridColsClass = isSplitOpen
-    ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4'
-    : 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6';
+    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3'
+    : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4';
 
   if (loading) {
     return (
       <div className={`grid ${gridColsClass}`}>
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="bg-white rounded-xl overflow-hidden border border-stone-200/60 p-2 sm:p-3 space-y-2 animate-pulse">
-            <div className="aspect-[4/5] sm:aspect-[3/4] bg-stone-200 rounded-lg"></div>
+          <div key={i} className="bg-white rounded-xl overflow-hidden border border-stone-200/60 p-2 sm:p-2.5 space-y-2 animate-pulse">
+            <div className="aspect-[4/5] bg-stone-200 rounded-lg"></div>
             <div className="h-3 bg-stone-200 rounded w-1/3"></div>
             <div className="h-4 bg-stone-200 rounded w-4/5"></div>
             <div className="h-4 bg-stone-200 rounded w-1/2"></div>

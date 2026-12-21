@@ -66,11 +66,11 @@ const RevealItem = ({ children, index = 0 }) => (
 
 // Product Card Loading Skeleton
 const ProductSkeleton = () => (
-  <div className="bg-white rounded-xl overflow-hidden border border-stone-200/70 p-2.5 sm:p-3 space-y-2.5 animate-pulse">
-    <div className="aspect-[3/4] bg-stone-200/80 rounded-lg"></div>
+  <div className="bg-white rounded-xl overflow-hidden border border-stone-200/70 p-2 sm:p-2.5 space-y-2 animate-pulse">
+    <div className="aspect-[4/5] bg-stone-200/80 rounded-lg"></div>
     <div className="h-3 bg-stone-200/80 rounded w-1/3"></div>
     <div className="h-4 bg-stone-200/80 rounded w-4/5"></div>
-    <div className="h-8 bg-stone-200/80 rounded w-full"></div>
+    <div className="h-7 bg-stone-200/80 rounded w-full"></div>
   </div>
 );
 
@@ -78,7 +78,7 @@ const ProductSkeleton = () => (
 const ShowcaseCard = ({ link, image, title, subtitle, exploreText = 'Explore' }) => (
   <Link
     to={link}
-    className="group relative h-56 xs:h-64 sm:h-80 lg:h-96 rounded-2xl overflow-hidden shadow-sm border border-gold/30 hover:border-gold hover:shadow-luxury transition-all duration-500 flex items-end p-3.5 sm:p-5 bg-stone-900"
+    className="group relative h-52 xs:h-56 sm:h-64 lg:h-72 rounded-2xl overflow-hidden shadow-sm border border-gold/30 hover:border-gold hover:shadow-luxury transition-all duration-500 flex items-end p-3.5 sm:p-4 bg-stone-900"
   >
     <img
       src={image}
@@ -110,8 +110,8 @@ const Home = () => {
   const currentStoreSlug = store?.slug || 'subh-lagan';
   const initialFallback = getFallbackSareesForStore(currentStoreSlug);
   const productGridCols = isSplitOpen
-    ? 'grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4'
-    : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5';
+    ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3'
+    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4';
 
   const [categories, setCategories] = useState([]);
   const [bestSellers, setBestSellers] = useState(initialFallback.slice(0, 4));

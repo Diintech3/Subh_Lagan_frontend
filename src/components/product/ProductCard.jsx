@@ -56,7 +56,7 @@ const ProductCard = ({ product }) => {
       <Link
         to={`/product/${product.slug}`}
         onClick={handleCardSelectInTryOn}
-        className="relative block aspect-[4/5] sm:aspect-[3/4] overflow-hidden bg-cream"
+        className="relative block aspect-[4/5] overflow-hidden bg-cream"
       >
         <img
           src={primaryImage}
@@ -109,16 +109,16 @@ const ProductCard = ({ product }) => {
 
       </Link>
 
-      {/* Product Details (Mobile-First Compact Typography) */}
-      <div className="p-2 sm:p-3 flex flex-col flex-1 justify-between min-w-0">
+      {/* Product Details (Compact Responsive Proportions) */}
+      <div className="p-2 sm:p-2.5 flex flex-col flex-1 justify-between min-w-0">
         <div className="min-w-0">
           {/* Fabric Pill & Rating */}
           <div className="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-            <span className="text-gold-dark font-bold truncate uppercase tracking-wide text-[9px] sm:text-[10px] min-w-0 flex-1">
+            <span className="text-gold-dark font-bold truncate uppercase tracking-wide text-[9px] min-w-0 flex-1">
               {product.fabric}
             </span>
-            <div className="flex items-center text-amber-500 font-bold text-[10px] sm:text-[11px] shrink-0">
-              <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-current mr-0.5" />
+            <div className="flex items-center text-amber-500 font-bold text-[10px] shrink-0">
+              <Star className="w-2.5 h-2.5 fill-current mr-0.5" />
               <span>{product.ratings || 4.8}</span>
             </div>
           </div>
@@ -127,7 +127,7 @@ const ProductCard = ({ product }) => {
           <Link
             to={`/product/${product.slug}`}
             onClick={handleCardSelectInTryOn}
-            className="block font-serif text-[11px] sm:text-sm font-semibold sm:font-bold text-stone-900 group-hover:text-primary transition-colors line-clamp-2 mb-1.5 leading-snug min-h-[2.3em]"
+            className="block font-serif text-[11px] sm:text-[13px] font-semibold sm:font-bold text-stone-900 group-hover:text-primary transition-colors line-clamp-2 mb-1.5 leading-snug min-h-[2.3em]"
             title={product.name}
           >
             {product.name}
@@ -137,11 +137,11 @@ const ProductCard = ({ product }) => {
         {/* Price & Action Buttons (Stacked so text never overflows on any screen) */}
         <div className="pt-1.5 border-t border-stone-200/80 space-y-1.5 min-w-0">
           <div className="flex items-baseline gap-1 flex-wrap min-w-0">
-            <span className="text-xs sm:text-[15px] font-extrabold text-primary font-sans tracking-tight leading-tight">
+            <span className="text-xs sm:text-sm font-extrabold text-primary font-sans tracking-tight leading-tight">
               {formatPrice(product.discountPrice || product.price)}
             </span>
             {product.discountPrice && (
-              <span className="text-[9px] sm:text-[11px] font-medium text-stone-400 line-through leading-none">
+              <span className="text-[9px] sm:text-[10px] font-medium text-stone-400 line-through leading-none">
                 {formatPrice(product.price)}
               </span>
             )}
