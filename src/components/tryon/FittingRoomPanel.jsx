@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
@@ -48,6 +48,8 @@ const FittingRoomPanel = () => {
 
   const fileInputRef = useRef(null);
   const uploadedFileRef = useRef(null);
+  const tryOnScrollRef = useRef(null);
+  const quickViewScrollRef = useRef(null);
   const [isDraped, setIsDraped] = useState(false);
   const [generatedResultUrl, setGeneratedResultUrl] = useState(null);
   const [showSareePicker, setShowSareePicker] = useState(false);
@@ -58,7 +60,7 @@ const FittingRoomPanel = () => {
   const [showTopupModal, setShowTopupModal] = useState(false);
   const [topupLoading, setTopupLoading] = useState(false);
   const [productQty, setProductQty] = useState(1);
-  const [sameCategorySarees, setSameCategorySarees] = useState([]);
+  const [catalogSarees, setCatalogSarees] = useState([]);
   const [headerBottom, setHeaderBottom] = useState(56);
   const [isMobileView, setIsMobileView] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 1024 : false
@@ -133,23 +135,20 @@ const FittingRoomPanel = () => {
     setProductQty(1);
   }, [selectedProduct?._id, selectedProduct?.name]);
 
-  // Load same-category sarees for both Quick View & Try-On scrolling list
+  // Load full catalog once per open session so suggestions can be grouped by category
   useEffect(() => {
-    if (!isOpen || !selectedProduct) return;
+    if (!isOpen) return;
     let cancelled = false;
 
-    const getCuratedMatches = () => {
-      const catKey = (selectedProduct.categoryName || selectedProduct.fabric || selectedProduct.name || '')
-        .toLowerCase()
-        .split(/[\s•,]+/)
-        .find((w) => w.length > 3) || '';
-      const curatedMapped = sareeLooks.map((look) => {
+    const getCuratedFallback = () =>
+      sareeLooks.map((look) => {
         const main = look.items?.find((it) => it.isMain) || look.items?.[0];
         return {
           _id: main?.id || `look-${look.id}`,
           name: main?.name || look.lookTitle,
           fabric: look.tagline?.split('•')[0]?.trim() || 'Pure Katan Silk',
-          categoryName: selectedProduct.categoryName || look.tagline?.split('•')[0]?.trim() || 'Silk Saree',
+          categoryName: look.tagline?.split('•')[0]?.trim() || 'Curated Sarees',
+          categoryId: '',
           price: main?.price || 19999,
           originalPrice: main?.originalPrice || 24999,
           image: main?.image || look.cropImage,
@@ -157,55 +156,121 @@ const FittingRoomPanel = () => {
           slug: look.sareeSlug || '',
         };
       });
-      const filtered = catKey
-        ? curatedMapped.filter(
-            (item) =>
-              item.name.toLowerCase().includes(catKey) ||
-              item.fabric.toLowerCase().includes(catKey)
-          )
-        : curatedMapped;
-      const merged = [...filtered, ...curatedMapped.filter((x) => !filtered.some((f) => f._id === x._id))];
-      return merged;
-    };
 
-    const loadSameCategory = async () => {
+    const loadCatalog = async () => {
       try {
-        const params = { limit: 12 };
-        if (selectedProduct.categoryId) {
-          params.category = selectedProduct.categoryId;
-        } else if (selectedProduct.fabric) {
-          params.search = selectedProduct.fabric.split(' ')[0];
-        }
-        const res = await productApi.getProducts(params);
+        const res = await productApi.getProducts({ limit: 60 });
         if (!cancelled && res?.success && Array.isArray(res.products) && res.products.length > 0) {
           const mapped = res.products.map((p) => ({
             _id: p._id,
             name: p.name,
             fabric: p.fabric || p.category?.name || 'Pure Silk',
-            categoryName: p.category?.name || selectedProduct.categoryName || 'Silk Saree',
-            categoryId: p.category?._id || selectedProduct.categoryId || '',
+            categoryName: p.category?.name || 'Other Sarees',
+            categoryId: p.category?._id || (typeof p.category === 'string' ? p.category : ''),
             price: p.discountPrice || p.price,
             originalPrice: p.discountPrice ? p.price : Math.round(p.price * 1.25),
             image: p.images?.[0] || '/models/model-1-crop.png',
             drapedPreview: p.images?.[0] || '/models/model-1.png',
             slug: p.slug,
           }));
-          setSameCategorySarees(mapped);
+          setCatalogSarees(mapped);
           return;
         }
       } catch {
-        // Fallback to curated matches
+        // Fallback to curated sarees
       }
       if (!cancelled) {
-        setSameCategorySarees(getCuratedMatches());
+        setCatalogSarees(getCuratedFallback());
       }
     };
 
-    loadSameCategory();
+    loadCatalog();
     return () => {
       cancelled = true;
     };
-  }, [isOpen, panelMode, selectedProduct?._id, selectedProduct?.categoryId, selectedProduct?.fabric]);
+  }, [isOpen]);
+
+  // Group catalog sarees by category: matching category FIRST, then each other category below
+  const categoryGroups = useMemo(() => {
+    if (!catalogSarees.length) return [];
+
+    const groupMap = new Map();
+    const seenIds = new Set();
+
+    for (const item of catalogSarees) {
+      const uniqueKey = item._id || item.slug || item.name;
+      if (seenIds.has(uniqueKey)) continue;
+      seenIds.add(uniqueKey);
+
+      const label = (item.categoryName || 'Other Sarees').trim();
+      if (!groupMap.has(label)) {
+        groupMap.set(label, {
+          name: label,
+          categoryId: item.categoryId || '',
+          items: [],
+        });
+      }
+      groupMap.get(label).items.push(item);
+    }
+
+    const selId = selectedProduct?._id;
+    const selSlug = selectedProduct?.slug;
+    const selCatId = selectedProduct?.categoryId;
+    const selCatName = (selectedProduct?.categoryName || '').trim().toLowerCase();
+    const selText = `${selectedProduct?.categoryName || ''} ${selectedProduct?.fabric || ''} ${selectedProduct?.name || ''}`.toLowerCase();
+
+    const groups = Array.from(groupMap.values());
+
+    let matchIdx = -1;
+    if (selCatId) {
+      matchIdx = groups.findIndex((g) => g.categoryId && g.categoryId === selCatId);
+    }
+    if (matchIdx === -1 && selCatName) {
+      matchIdx = groups.findIndex((g) => g.name.toLowerCase() === selCatName);
+    }
+    if (matchIdx === -1 && (selId || selSlug)) {
+      matchIdx = groups.findIndex((g) =>
+        g.items.some((it) => (selId && it._id === selId) || (selSlug && it.slug === selSlug))
+      );
+    }
+    if (matchIdx === -1 && selText.trim()) {
+      matchIdx = groups.findIndex((g) => {
+        const gName = g.name.toLowerCase();
+        return gName.length > 2 && selText.includes(gName);
+      });
+    }
+
+    return groups
+      .map((g, idx) => ({
+        ...g,
+        isCurrentCategory: idx === matchIdx,
+      }))
+      .sort((a, b) => Number(b.isCurrentCategory) - Number(a.isCurrentCategory));
+  }, [
+    catalogSarees,
+    selectedProduct?._id,
+    selectedProduct?.slug,
+    selectedProduct?.categoryId,
+    selectedProduct?.categoryName,
+    selectedProduct?.fabric,
+    selectedProduct?.name,
+  ]);
+
+  const scrollPanelToTop = () => {
+    const target = panelMode === 'product' ? quickViewScrollRef.current : tryOnScrollRef.current;
+    if (target && typeof target.scrollTo === 'function') {
+      target.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleSwitchDress = (item) => {
+    setSelectedProduct(item);
+    setGeneratedResultUrl(null);
+    setIsDraped(false);
+    requestAnimationFrame(() => {
+      scrollPanelToTop();
+    });
+  };
 
   // Do NOT set body.overflow='hidden' on mobile — that breaks sticky <header> on scrolled pages!
   if (!isOpen) return null;
@@ -300,6 +365,9 @@ const FittingRoomPanel = () => {
     setGeneratedResultUrl(null);
     setIsDraped(false);
     setShowSareePicker(false);
+    requestAnimationFrame(() => {
+      scrollPanelToTop();
+    });
     toast.success(`Selected "${main?.name || look.lookTitle}"! ✨`);
   };
 
@@ -334,6 +402,9 @@ const FittingRoomPanel = () => {
       });
       setIsDraped(false);
       setShowSareePicker(false);
+      requestAnimationFrame(() => {
+        scrollPanelToTop();
+      });
       toast.success('Saree image updated! Tap Generate to drape ✨');
     } catch (err) {
       console.warn('Error loading custom saree:', err);
@@ -649,52 +720,70 @@ const FittingRoomPanel = () => {
               </div>
             </div>
 
-            {/* Bottom: Smoothly Scrollable Same Category Sarees */}
+            {/* Bottom: Smoothly Scrollable Category-Grouped Sarees */}
             <div className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-4 overflow-hidden">
               <div className="flex items-center justify-between shrink-0 px-0.5 mb-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-primary truncate pr-2">
-                  More in {activeProduct?.categoryName || 'This Collection'}
+                  Browse By Category
                 </span>
                 <span className="text-[10px] font-semibold text-gold-dark shrink-0">
                   Scroll • Tap
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-2 scrollbar-thin">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {sameCategorySarees.map((item) => {
-                    const isCurrent = item._id === activeProduct?._id;
-                    return (
-                      <button
-                        key={item._id}
-                        type="button"
-                        onClick={() => setSelectedProduct(item)}
-                        className={`p-2 rounded-xl border text-left flex flex-col transition cursor-pointer ${
-                          isCurrent
-                            ? 'bg-cream border-primary ring-1 ring-primary shadow-sm'
-                            : 'bg-white border-stone-200 hover:border-gold hover:shadow-sm'
+              <div ref={quickViewScrollRef} className="flex-1 min-h-0 overflow-y-auto pr-1 pb-2 space-y-4 scrollbar-thin">
+                {categoryGroups.map((group) => (
+                  <div key={group.name} className="space-y-2">
+                    <div className="flex items-center justify-between px-0.5 border-b border-gold/25 pb-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-primary truncate pr-2">
+                        {group.name}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                          group.isCurrentCategory
+                            ? 'bg-primary/10 text-primary border border-primary/20'
+                            : 'bg-cream text-gold-dark border border-gold/30'
                         }`}
                       >
-                        <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-cream mb-1.5">
-                          <img
-                            src={item.image || item.drapedPreview}
-                            alt={item.name}
-                            className="w-full h-full object-cover object-top"
-                            loading="lazy"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-bold text-brandText truncate">
-                            {item.name}
-                          </p>
-                          <p className="text-[11px] font-extrabold text-primary mt-0.5">
-                            {formatPrice(item.price)}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                        {group.isCurrentCategory ? `Same Category • ${group.items.length}` : group.items.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {group.items.map((item) => {
+                        const isCurrent = item._id === activeProduct?._id;
+                        return (
+                          <button
+                            key={item._id}
+                            type="button"
+                            onClick={() => handleSwitchDress(item)}
+                            className={`p-2 rounded-xl border text-left flex flex-col transition cursor-pointer ${
+                              isCurrent
+                                ? 'bg-cream border-primary ring-1 ring-primary shadow-sm'
+                                : 'bg-white border-stone-200 hover:border-gold hover:shadow-sm'
+                            }`}
+                          >
+                            <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-cream mb-1.5">
+                              <img
+                                src={item.image || item.drapedPreview}
+                                alt={item.name}
+                                className="w-full h-full object-cover object-top"
+                                loading="lazy"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-bold text-brandText truncate">
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] font-extrabold text-primary mt-0.5">
+                                {formatPrice(item.price)}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </main>
@@ -702,7 +791,7 @@ const FittingRoomPanel = () => {
         /* ========================================================= */
         /* MODE B: CLEAN EDGE-TO-EDGE AI FITTING ROOM (SCROLLABLE)   */
         /* ========================================================= */
-        <main className="flex-1 min-h-0 w-full px-3.5 py-3 flex flex-col gap-3 overflow-y-auto overscroll-contain no-scrollbar bg-[#FFFDF9] pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <main ref={tryOnScrollRef} className="flex-1 min-h-0 w-full px-3.5 py-3 flex flex-col gap-3 overflow-y-auto overscroll-contain no-scrollbar bg-[#FFFDF9] pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           
           {/* ========================================================= */}
           {/* UPPER SIDE: FULL-FIT UPLOAD BOX / EDGE-TO-EDGE PREVIEW    */}
@@ -823,11 +912,11 @@ const FittingRoomPanel = () => {
           </section>
 
           {/* ========================================================= */}
-          {/* SCROLLABLE MORE SAREES TO TRY RIGHT BELOW                 */}
+          {/* SCROLLABLE CATEGORY-GROUPED SAREES TO TRY RIGHT BELOW     */}
           {/* ========================================================= */}
-          {sameCategorySarees.length > 0 && (
-            <section aria-label="More Sarees to Try" className="w-full pt-2.5 border-t border-gold/25 shrink-0">
-              <div className="flex items-center justify-between mb-2 px-0.5">
+          {categoryGroups.length > 0 && (
+            <section aria-label="More Sarees to Try" className="w-full pt-2.5 border-t border-gold/25 shrink-0 space-y-4">
+              <div className="flex items-center justify-between px-0.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
                   More Sarees to Try
                 </span>
@@ -835,38 +924,56 @@ const FittingRoomPanel = () => {
                   Tap to switch
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {sameCategorySarees.map((item) => {
-                  const isCurrent = item._id === activeProduct?._id;
-                  return (
-                    <button
-                      key={item._id}
-                      type="button"
-                      onClick={() => setSelectedProduct(item)}
-                      className={`p-1.5 rounded-xl border text-left flex flex-col transition cursor-pointer ${
-                        isCurrent
-                          ? 'bg-cream border-primary ring-1 ring-primary shadow-xs'
-                          : 'bg-white border-stone-200 hover:border-gold'
+              {categoryGroups.map((group) => (
+                <div key={group.name} className="space-y-2">
+                  <div className="flex items-center justify-between px-0.5 border-b border-gold/25 pb-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary truncate pr-2">
+                      {group.name}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                        group.isCurrentCategory
+                          ? 'bg-primary/10 text-primary border border-primary/20'
+                          : 'bg-cream text-gold-dark border border-gold/30'
                       }`}
                     >
-                      <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-cream mb-1">
-                        <img
-                          src={item.image || item.drapedPreview}
-                          alt={item.name}
-                          className="w-full h-full object-cover object-top"
-                          loading="lazy"
-                        />
-                      </div>
-                      <p className="text-[10px] font-bold text-brandText truncate">
-                        {item.name}
-                      </p>
-                      <p className="text-[10px] font-extrabold text-primary">
-                        {formatPrice(item.price)}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+                      {group.isCurrentCategory ? `Same Category • ${group.items.length}` : group.items.length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {group.items.map((item) => {
+                      const isCurrent = item._id === activeProduct?._id;
+                      return (
+                        <button
+                          key={item._id}
+                          type="button"
+                          onClick={() => handleSwitchDress(item)}
+                          className={`p-1.5 rounded-xl border text-left flex flex-col transition cursor-pointer ${
+                            isCurrent
+                              ? 'bg-cream border-primary ring-1 ring-primary shadow-xs'
+                              : 'bg-white border-stone-200 hover:border-gold'
+                          }`}
+                        >
+                          <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-cream mb-1">
+                            <img
+                              src={item.image || item.drapedPreview}
+                              alt={item.name}
+                              className="w-full h-full object-cover object-top"
+                              loading="lazy"
+                            />
+                          </div>
+                          <p className="text-[10px] font-bold text-brandText truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-[10px] font-extrabold text-primary">
+                            {formatPrice(item.price)}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </section>
           )}
 
