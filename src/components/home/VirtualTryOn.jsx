@@ -14,9 +14,9 @@ const VirtualTryOn = () => {
 
   return (
     <>
-      {/* Floating Sticky Widget on Bottom-Left for Quick Access Anywhere */}
+      {/* Floating Sticky Widget on Bottom-Left (Desktop only; Mobile bottom bar already has Virtual Trial) */}
       {!isOpen && (
-        <div className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 block">
+        <div className="fixed bottom-6 left-6 z-40 hidden lg:block">
           <button
             onClick={toggleTryOn}
             title="Try on any Saree virtually"

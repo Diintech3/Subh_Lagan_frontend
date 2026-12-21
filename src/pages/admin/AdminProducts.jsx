@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Upload,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react';
 
 const AdminProducts = () => {
@@ -24,23 +25,40 @@ const AdminProducts = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const requestedCategory = searchParams.get('category');
+
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState(requestedCategory || 'all');
   const [stockFilter, setStockFilter] = useState('all');
 
-  const [searchParams] = useSearchParams();
-  const requestedTab = searchParams.get('tab');
   // Default to 'inventory' so all uploaded sarees are immediately visible!
   const [activeTab, setActiveTab] = useState(requestedTab === 'add' ? 'add' : 'inventory');
   const [editingProduct, setEditingProduct] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Form State (Cleaned to essentials: Title, Category, Price, Discount Price)
+  // Sync category filter if URL ?category= changes
+  useEffect(() => {
+    if (requestedCategory) {
+      setSelectedCategory(requestedCategory);
+      setActiveTab('inventory');
+    }
+  }, [requestedCategory]);
+
+  // Form State (Title, Category, Price, Discount Price, Stock, Fabric, Description, Highlights)
   const initialForm = {
     name: '',
     category: '',
     price: '',
     discountPrice: '',
+    stock: '10',
+    fabric: 'Pure Silk',
+    description: '',
+    isBestSeller: false,
+    isNewArrival: true,
+    isBridal: false,
+    isFeatured: false,
   };
   const [formData, setFormData] = useState(initialForm);
 
@@ -122,6 +140,13 @@ const AdminProducts = () => {
       category: prod.category?._id || prod.category || '',
       price: prod.price || '',
       discountPrice: prod.discountPrice || '',
+      stock: prod.stock !== undefined && prod.stock !== null ? String(prod.stock) : '10',
+      fabric: prod.fabric || 'Pure Silk',
+      description: prod.description || '',
+      isBestSeller: Boolean(prod.isBestSeller),
+      isNewArrival: Boolean(prod.isNewArrival),
+      isBridal: Boolean(prod.isBridal),
+      isFeatured: Boolean(prod.isFeatured),
     });
     setImageUrl(prod.images?.[0] || '');
     setActiveTab('add');
@@ -174,31 +199,25 @@ const AdminProducts = () => {
         'kanjivaram': 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1000&q=80',
         'bridal-couture': 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80',
         'pure-silk': 'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=1000&q=80',
-        'try-the-look': '/models/model-1.png',
-        'shop-by-occasion': 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80',
-        'best-sellers': 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80',
-        'featured-brands': 'https://images.unsplash.com/photo-1610030469668-8e9f641aaf27?auto=format&fit=crop&w=1000&q=80',
-        'new-arrival': 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1000&q=80',
-        'shop-by-fabric': 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80',
-        'trending': 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80',
       };
       const fallbackImg = chosenCat?.image || categoryFallbacks[catSlug] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80';
       const finalImages = imageUrl ? [imageUrl] : (editingProduct?.images?.length ? editingProduct.images : [fallbackImg]);
 
+      const parsedStock = formData.stock === '' ? 10 : Math.max(0, Number(formData.stock));
       const payload = {
         name: formData.name,
         category: formData.category,
         price: Number(formData.price),
         discountPrice: formData.discountPrice ? Number(formData.discountPrice) : undefined,
         sku: editingProduct?.sku || `SLS-${Date.now().toString(36).toUpperCase()}`,
-        stock: editingProduct?.stock !== undefined ? editingProduct.stock : 10,
-        fabric: editingProduct?.fabric || 'Pure Silk',
-        description: editingProduct?.description || `${formData.name} - Handcrafted luxury saree collection`,
+        stock: Number.isNaN(parsedStock) ? 10 : parsedStock,
+        fabric: (formData.fabric || '').trim() || editingProduct?.fabric || 'Pure Silk',
+        description: (formData.description || '').trim() || editingProduct?.description || `${formData.name} - Handcrafted luxury saree collection`,
         images: finalImages,
-        isBestSeller: catSlug === 'best-sellers',
-        isNewArrival: catSlug === 'new-arrival',
-        isBridal: catSlug === 'bridal-couture',
-        isFeatured: catSlug === 'trending' || catSlug === 'try-the-look',
+        isBestSeller: Boolean(formData.isBestSeller),
+        isNewArrival: Boolean(formData.isNewArrival),
+        isBridal: Boolean(formData.isBridal),
+        isFeatured: Boolean(formData.isFeatured),
         storeSlug: (!user?.storeName || user.storeName.toLowerCase().includes('subh lagan') || user.email?.includes('subhlagan') || user.role === 'admin' || user.role === 'superadmin')
           ? 'subh-lagan'
           : (user.storeSlug || user.storeName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-')),
@@ -210,9 +229,6 @@ const AdminProducts = () => {
       if (editingProduct) {
         const res = await adminApi.updateProduct(editingProduct._id, payload);
         if (res.success) {
-          if (formData.category && imageUrl) {
-            adminApi.updateCategory(formData.category, { image: imageUrl }).catch(() => {});
-          }
           toast.success('Saree product updated successfully');
           setEditingProduct(null);
           setFormData({
@@ -226,9 +242,6 @@ const AdminProducts = () => {
       } else {
         const res = await adminApi.createProduct(payload);
         if (res.success) {
-          if (formData.category && imageUrl) {
-            adminApi.updateCategory(formData.category, { image: imageUrl }).catch(() => {});
-          }
           toast.success('New saree product published successfully');
           setFormData({
             ...initialForm,
@@ -262,46 +275,9 @@ const AdminProducts = () => {
   };
 
   return (
-    <AdminLayout title="All Sarees & Products">
-      <div className="space-y-6">
-        {/* Top View Selector Tabs */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-3">
-          <div className="inline-flex p-1 bg-stone-100 rounded-xl border border-stone-200 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('add')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition-all ${
-                activeTab === 'add'
-                  ? 'bg-primary text-white shadow-md'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <PackagePlus className="w-4 h-4 text-gold" />
-              <span>{editingProduct ? 'Edit Saree Product' : 'Add New Product'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('inventory')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition-all ${
-                activeTab === 'inventory'
-                  ? 'bg-primary text-white shadow-md'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Layers className="w-4 h-4 text-gold" />
-              <span>All Products ({products.length})</span>
-            </button>
-          </div>
-
-          <div className="text-left sm:text-right">
-            <span className="text-[11px] font-bold text-stone-500 uppercase tracking-widest">
-              Live Categories: <strong className="text-primary">{categories.length} Ready</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* TAB 1: ADD / EDIT PRODUCT FORM */}
+    <AdminLayout title="Products">
+      <div className="space-y-5">
+        {/* ADD / EDIT PRODUCT FORM */}
         {activeTab === 'add' && (
           <div className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
             {/* Header Banner */}
@@ -312,23 +288,36 @@ const AdminProducts = () => {
                   Product Form
                 </div>
                 <h2 className="font-serif text-xl sm:text-2xl font-bold text-cream">
-                  {editingProduct ? `Edit Saree: ${editingProduct.name}` : 'Add New Saree Product'}
+                  {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add Product'}
                 </h2>
                 <p className="text-xs text-stone-300 mt-0.5">
-                  Enter saree title, choose category, set pricing, and upload photo from gallery.
+                  Enter product title, choose category, set pricing &amp; stock, and upload photo.
                 </p>
               </div>
 
-              {editingProduct && (
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                {editingProduct && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-cream rounded-lg text-xs font-bold border border-white/20 transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-gold" />
+                    Add New Instead
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleCancelEdit}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-cream rounded-lg text-xs font-bold border border-white/20 transition self-start sm:self-auto"
+                  onClick={() => {
+                    setEditingProduct(null);
+                    setActiveTab('inventory');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gold hover:bg-gold-light text-primary rounded-lg text-xs font-extrabold transition"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-gold" />
-                  Cancel Edit (Add New Instead)
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to Products
                 </button>
-              )}
+              </div>
             </div>
 
             {/* Direct Form */}
@@ -351,7 +340,7 @@ const AdminProducts = () => {
 
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">
-                    Category * (11 Dynamic Showcase Sections)
+                    Category *
                   </label>
                   <select
                     required
@@ -371,8 +360,8 @@ const AdminProducts = () => {
                 </div>
               </div>
 
-              {/* Row 2: Price & Selling Price */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Row 2: Price, Selling Price, Stock & Fabric */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">
                     MRP Price (₹) *
@@ -400,6 +389,78 @@ const AdminProducts = () => {
                     placeholder="19999"
                     className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Stock Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={formData.stock}
+                    onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                    placeholder="10"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Fabric / Material
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.fabric}
+                    onChange={(e) => setFormData({ ...formData, fabric: e.target.value })}
+                    placeholder="e.g. Pure Katan Silk"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+              </div>
+
+              {/* Row 2.5: Description */}
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  Product Description
+                </label>
+                <textarea
+                  rows="3"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Describe weave, zari work, blouse piece, and occasion..."
+                  className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                />
+              </div>
+
+              {/* Row 2.6: Homepage Highlight Checkboxes */}
+              <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-3.5">
+                <p className="font-semibold text-stone-800 mb-2">
+                  Homepage Highlights (Optional)
+                </p>
+                <div className="flex flex-wrap gap-4 text-xs">
+                  {[
+                    { key: 'isBestSeller', label: 'Best Seller' },
+                    { key: 'isNewArrival', label: 'New Arrival' },
+                    { key: 'isBridal', label: 'Bridal Couture' },
+                    { key: 'isFeatured', label: 'Trending / Featured' },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="inline-flex items-center gap-2 cursor-pointer font-semibold text-stone-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData[item.key])}
+                        onChange={(e) =>
+                          setFormData({ ...formData, [item.key]: e.target.checked })
+                        }
+                        className="w-4 h-4 rounded accent-primary cursor-pointer"
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
 
@@ -478,10 +539,8 @@ const AdminProducts = () => {
                   onClick={() => {
                     setEditingProduct(null);
                     setFormData({
-                      name: '',
+                      ...initialForm,
                       category: categories[0]?._id || '',
-                      price: '',
-                      discountPrice: '',
                     });
                     setImageUrl('');
                   }}
@@ -523,7 +582,14 @@ const AdminProducts = () => {
                 {/* Category Dropdown */}
                 <select
                   value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedCategory(val);
+                    const next = new URLSearchParams(searchParams);
+                    if (val === 'all') next.delete('category');
+                    else next.set('category', val);
+                    setSearchParams(next, { replace: true });
+                  }}
                   className="py-2 px-3 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white"
                 >
                   <option value="all">All Categories</option>
@@ -551,7 +617,7 @@ const AdminProducts = () => {
                 className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-secondary text-white font-extrabold px-4 py-2.5 rounded-lg text-xs tracking-wider uppercase transition-all shadow-md shrink-0"
               >
                 <Plus className="w-4 h-4 text-white stroke-[3]" />
-                Add New Saree
+                Add Product
               </button>
             </div>
 

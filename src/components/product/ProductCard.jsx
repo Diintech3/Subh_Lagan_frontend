@@ -10,7 +10,7 @@ const ProductCard = ({ product }) => {
   const navigate = useNavigate();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { addToCart } = useCart();
-  const { tryOnProduct } = useTryOn();
+  const { tryOnProduct, openProductPanel, panelMode } = useTryOn();
 
   if (!product) return null;
 
@@ -43,10 +43,21 @@ const ProductCard = ({ product }) => {
     tryOnProduct(product);
   };
 
+  const handleCardSelectInTryOn = (e) => {
+    if (panelMode === 'tryon') {
+      e.preventDefault();
+      openProductPanel(product);
+    }
+  };
+
   return (
-    <div className="group relative bg-white rounded-xl overflow-hidden border border-stone-200/80 hover:border-gold/60 shadow-sm hover:shadow-luxury-hover transition-all duration-300 flex flex-col">
+    <div className="group relative bg-white rounded-xl overflow-hidden border border-stone-200/80 hover:border-gold/60 shadow-sm hover:shadow-luxury-hover transition-all duration-300 flex flex-col min-w-0">
       {/* Saree Image */}
-      <Link to={`/product/${product.slug}`} className="relative block aspect-[3/4] overflow-hidden bg-cream">
+      <Link
+        to={`/product/${product.slug}`}
+        onClick={handleCardSelectInTryOn}
+        className="relative block aspect-[4/5] sm:aspect-[3/4] overflow-hidden bg-cream"
+      >
         <img
           src={primaryImage}
           alt={product.name}
@@ -98,16 +109,16 @@ const ProductCard = ({ product }) => {
 
       </Link>
 
-      {/* Product Details (Compact & Visual) */}
-      <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between">
-        <div>
+      {/* Product Details (Mobile-First Compact Typography) */}
+      <div className="p-2 sm:p-3 flex flex-col flex-1 justify-between min-w-0">
+        <div className="min-w-0">
           {/* Fabric Pill & Rating */}
-          <div className="flex items-center justify-between text-[11px] mb-1">
-            <span className="text-gold-dark font-extrabold truncate uppercase tracking-wider text-[11px]">
+          <div className="flex items-center justify-between gap-1 mb-0.5 min-w-0">
+            <span className="text-gold-dark font-bold truncate uppercase tracking-wide text-[9px] sm:text-[10px] min-w-0 flex-1">
               {product.fabric}
             </span>
-            <div className="flex items-center text-amber-500 font-extrabold text-[11px]">
-              <Star className="w-3.5 h-3.5 fill-current mr-0.5" />
+            <div className="flex items-center text-amber-500 font-bold text-[10px] sm:text-[11px] shrink-0">
+              <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-current mr-0.5" />
               <span>{product.ratings || 4.8}</span>
             </div>
           </div>
@@ -115,40 +126,41 @@ const ProductCard = ({ product }) => {
           {/* Saree Title */}
           <Link
             to={`/product/${product.slug}`}
-            className="block font-serif text-xs sm:text-sm font-bold text-stone-950 group-hover:text-primary transition-colors line-clamp-1 mb-2 leading-snug"
+            onClick={handleCardSelectInTryOn}
+            className="block font-serif text-[11px] sm:text-sm font-semibold sm:font-bold text-stone-900 group-hover:text-primary transition-colors line-clamp-2 mb-1.5 leading-snug min-h-[2.3em]"
             title={product.name}
           >
             {product.name}
           </Link>
         </div>
 
-        {/* Price & Action Buttons */}
-        <div className="pt-2 border-t border-stone-200/90 flex items-center justify-between gap-1">
-          <div className="flex flex-col justify-center min-w-0 flex-shrink-0">
-            <span className="text-xs sm:text-sm font-black text-primary font-sans tracking-tight leading-tight">
+        {/* Price & Action Buttons (Stacked so text never overflows on any screen) */}
+        <div className="pt-1.5 border-t border-stone-200/80 space-y-1.5 min-w-0">
+          <div className="flex items-baseline gap-1 flex-wrap min-w-0">
+            <span className="text-xs sm:text-[15px] font-extrabold text-primary font-sans tracking-tight leading-tight">
               {formatPrice(product.discountPrice || product.price)}
             </span>
             {product.discountPrice && (
-              <span className="text-[9px] sm:text-[10px] font-bold text-stone-400 line-through leading-none">
+              <span className="text-[9px] sm:text-[11px] font-medium text-stone-400 line-through leading-none">
                 {formatPrice(product.price)}
               </span>
             )}
           </div>
-          <div className="flex items-center space-x-1 sm:space-x-1.5 flex-shrink-0">
+          <div className="grid grid-cols-[1fr_auto] gap-1 min-w-0">
             <button
               onClick={handleOrderNow}
-              className="text-[10px] sm:text-[11px] px-2 sm:px-2.5 py-1 bg-primary hover:bg-primary-light text-white rounded-md font-extrabold shadow-sm transition-all flex items-center space-x-0.5 sm:space-x-1 active:scale-95 flex-shrink-0 whitespace-nowrap"
+              className="w-full min-w-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 bg-primary hover:bg-primary-light text-white rounded-md sm:rounded-lg font-bold shadow-xs transition-all flex items-center justify-center gap-0.5 sm:gap-1 active:scale-95 whitespace-nowrap cursor-pointer"
               title="Order this saree now"
             >
-              <Zap className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gold-light fill-current" />
+              <Zap className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gold-light fill-current shrink-0" />
               <span>Order</span>
             </button>
             <button
               onClick={handleAddToCart}
-              className="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1 bg-stone-100 hover:bg-primary/10 text-stone-800 hover:text-primary rounded-md font-extrabold border border-stone-200 transition-all flex items-center space-x-0.5 active:scale-95 flex-shrink-0 whitespace-nowrap"
+              className="text-[10px] sm:text-[11px] px-2 sm:px-2.5 py-1.5 bg-cream hover:bg-primary/10 text-brandText hover:text-primary rounded-md sm:rounded-lg font-bold border border-gold/40 transition-all flex items-center justify-center gap-0.5 active:scale-95 whitespace-nowrap cursor-pointer"
               title="Add to Cart"
             >
-              <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+              <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
               <span>Add</span>
             </button>
           </div>

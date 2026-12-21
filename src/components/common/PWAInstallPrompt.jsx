@@ -1,11 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Download, X, Share2, Sparkles } from 'lucide-react';
 
 const PWAInstallPrompt = () => {
+  const location = useLocation();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
+  const [hasScrolledPastHero, setHasScrolledPastHero] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setHasScrolledPastHero(window.scrollY > 280);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     // 1. Check if already running as installed PWA
@@ -70,14 +82,20 @@ const PWAInstallPrompt = () => {
     localStorage.setItem('sls_pwa_dismissed', Date.now().toString());
   };
 
-  if (!showPrompt) return null;
+  const hideOnRoutes = ['/product', '/cart', '/checkout', '/wishlist', '/profile'];
+  const shouldHideOnRoute = hideOnRoutes.some((p) => location.pathname.startsWith(p));
+  const isHomeRoute = location.pathname === '/' || location.pathname.startsWith('/store/');
+
+  // On Home mobile, wait until user scrolls past Hero so the Saree Price Card is never covered
+  if (!showPrompt || shouldHideOnRoute) return null;
+  const hideOverHeroMobile = isHomeRoute && !hasScrolledPastHero ? 'hidden sm:block' : 'block';
 
   return (
     <>
       {/* Sleek compact floating app install banner */}
       <aside
         aria-label="Install Subh Lagan App"
-        className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-24 sm:max-w-xs z-40 bg-white/95 backdrop-blur-md border border-gold/30 rounded-2xl shadow-[0_8px_25px_rgba(104,27,44,0.15)] px-3 py-2 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3"
+        className={`${hideOverHeroMobile} fixed bottom-[128px] left-3 right-3 sm:left-auto sm:right-6 sm:bottom-24 sm:max-w-xs z-40 bg-white/95 backdrop-blur-md border border-gold/30 rounded-2xl shadow-[0_8px_25px_rgba(104,27,44,0.15)] px-3 py-2 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3`}
       >
         <div className="flex items-center gap-2.5">
           {/* App Icon */}

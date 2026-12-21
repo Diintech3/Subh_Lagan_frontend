@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getActiveToken } from '../utils/portalAuth.js';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -14,7 +15,7 @@ const api = axios.create({
 // Request interceptor to attach JWT token & active store slug
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('sls_token');
+    const token = getActiveToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -36,7 +37,10 @@ api.interceptors.response.use(
   (error) => {
     const message =
       error.response?.data?.message || error.message || 'Something went wrong';
-    return Promise.reject(new Error(message));
+    const err = new Error(message);
+    err.status = error.response?.status || 0;
+    err.data = error.response?.data || null;
+    return Promise.reject(err);
   }
 );
 
@@ -60,12 +64,13 @@ export const userApi = {
   changePassword: (data) => api.put('/users/change-password', data),
   getAddresses: () => api.get('/users/addresses'),
   addAddress: (data) => api.post('/users/addresses', data),
+  setDefaultAddress: (id) => api.put(`/users/addresses/${id}/default`),
   deleteAddress: (id) => api.delete(`/users/addresses/${id}`),
 };
 
 // Categories
 export const categoryApi = {
-  getCategories: () => api.get('/categories'),
+  getCategories: (params) => api.get('/categories', { params }),
   getCategory: (slug) => api.get(`/categories/${slug}`),
 };
 
@@ -133,6 +138,23 @@ export const adminApi = {
   updateContactStatus: (id, status) => api.put(`/contact/admin/${id}/status`, { status }),
   deleteContact: (id) => api.delete(`/contact/admin/${id}`),
   getSubscribers: () => api.get('/newsletter/admin/all'),
+  getTryOnUsers: (params) => api.get('/admin/tryon-users', { params }),
+  getTryOnTrials: (params) => api.get('/admin/tryon-trials', { params }),
+  adjustUserCredits: (userId, data) => api.post(`/admin/tryon-users/${userId}/credits`, data),
+};
+
+// Virtual Try-On & User Credits APIs
+export const tryOnApi = {
+  getBalance: () => api.get('/tryon/balance'),
+  getSavedLooks: () => api.get('/tryon/looks'),
+  deleteSavedLook: (id) => api.delete(`/tryon/looks/${id}`),
+  createCashfreeOrder: (credits) => api.post('/tryon/cashfree/create-order', { credits }),
+  verifyCashfreeOrder: (orderId) => api.post('/tryon/cashfree/verify', { orderId }),
+  generate: (formData) =>
+    api.post('/tryon/generate', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  topupTest: (credits) => api.post('/tryon/topup-test', { credits }),
 };
 
 // Management APIs (Superadmin & Admin)

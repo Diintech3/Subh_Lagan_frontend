@@ -5,7 +5,7 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { WishlistProvider } from './context/WishlistContext.jsx';
-import { TryOnProvider } from './context/TryOnContext.jsx';
+import { TryOnProvider, useTryOn } from './context/TryOnContext.jsx';
 import { StoreProvider } from './context/StoreContext.jsx';
 
 import AnnouncementBar from './components/common/AnnouncementBar.jsx';
@@ -52,6 +52,7 @@ import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import AdminProducts from './pages/admin/AdminProducts.jsx';
 import AdminOrders from './pages/admin/AdminOrders.jsx';
 import AdminCategories from './pages/admin/AdminCategories.jsx';
+import AdminBanners from './pages/admin/AdminBanners.jsx';
 import AdminEnquiries from './pages/admin/AdminEnquiries.jsx';
 import AdminSubscribers from './pages/admin/AdminSubscribers.jsx';
 import AdminTrials from './pages/admin/AdminTrials.jsx';
@@ -70,6 +71,7 @@ function ScrollToTop() {
 
 function AppShell() {
   const location = useLocation();
+  const { isOpen: isSplitOpen } = useTryOn();
 
   // Multi-Domain Tenant Isolation:
   // Detect if current domain is Anshu Jewellers (e.g. anshujewellers.com) OR route /anshu-jewellers
@@ -94,18 +96,41 @@ function AppShell() {
   const isAdminPortalRoute = location.pathname.startsWith('/admin-portal');
   const isClientAdminRoute = location.pathname.startsWith('/admin') || location.pathname.startsWith('/client');
   const isDashboardRoute = isSuperAdminRoute || isAdminPortalRoute || isClientAdminRoute;
+  const isAuthRoute =
+    ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname) ||
+    location.pathname.endsWith('/login');
+  const hideChrome = isDashboardRoute || isAuthRoute;
+  const splitActive = !hideChrome && isSplitOpen;
 
   return (
-    <div className={`min-h-screen flex flex-col ${isDashboardRoute ? 'bg-[#FDFBF7]' : 'bg-cream/30 text-brandText selection:bg-gold/30 selection:text-primary'}`}>
-      {!isDashboardRoute && <AnnouncementBar />}
-      {!isDashboardRoute && <Navbar />}
-      <main className={`flex-1 ${!isDashboardRoute ? 'pb-16 lg:pb-0' : ''}`}>
+    <div
+      className={`${
+        splitActive ? 'lg:h-screen lg:overflow-hidden' : ''
+      } min-h-screen flex flex-col ${
+        isDashboardRoute ? 'bg-[#FDFBF7]' : 'bg-cream/30 text-brandText selection:bg-gold/30 selection:text-primary'
+      }`}
+    >
+      {/* Keep Header 100% full width even when Left Try-On / Quick View panel opens */}
+      {!hideChrome && <AnnouncementBar />}
+      {!hideChrome && <Navbar />}
+
+      <div
+        className={`flex-1 min-h-0 flex flex-col ${
+          splitActive ? 'lg:flex-row lg:overflow-hidden' : ''
+        }`}
+      >
+        {!hideChrome && <FittingRoomPanel />}
+        <div
+          className={`flex-1 min-w-0 flex flex-col ${
+            splitActive ? 'lg:h-full lg:overflow-y-auto' : ''
+          }`}
+        >
+          <main className={`flex-1 ${!hideChrome ? 'pb-16 lg:pb-0' : ''}`}>
         <Routes>
           {/* Dedicated Login Portals */}
           <Route path="/superadmin/login" element={<Login portal="superadmin" />} />
           <Route path="/admin/login" element={<Login portal="admin" />} />
           <Route path="/client/login" element={<Login portal="client" />} />
-          <Route path="/client" element={<Navigate to="/admin" replace />} />
 
           {/* SuperAdmin Master Portal (4 Tabs: Overview, Manage Admin, Manage Client, Profile) */}
           <Route
@@ -163,9 +188,9 @@ function AppShell() {
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-conditions" element={<TermsConditions />} />
 
-          {/* Client / Admin Control Panel Routes */}
+          {/* Client Store Control Panel Routes (/client/*) */}
           <Route
-            path="/admin"
+            path="/client"
             element={
               <AdminRoute>
                 <AdminDashboard />
@@ -173,7 +198,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/store"
+            path="/client/store"
             element={
               <AdminRoute>
                 <AdminProducts />
@@ -181,7 +206,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/products"
+            path="/client/products"
             element={
               <AdminRoute>
                 <AdminProducts />
@@ -189,7 +214,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/sales"
+            path="/client/sales"
             element={
               <AdminRoute>
                 <AdminOrders />
@@ -197,7 +222,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/orders"
+            path="/client/orders"
             element={
               <AdminRoute>
                 <AdminOrders />
@@ -205,7 +230,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/trials"
+            path="/client/trials"
             element={
               <AdminRoute>
                 <AdminTrials />
@@ -213,7 +238,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/playground"
+            path="/client/playground"
             element={
               <AdminRoute>
                 <AdminPlayground />
@@ -221,7 +246,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/credits"
+            path="/client/credits"
             element={
               <AdminRoute>
                 <AdminCredits />
@@ -229,7 +254,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/help"
+            path="/client/help"
             element={
               <AdminRoute>
                 <AdminHelp />
@@ -237,7 +262,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/support"
+            path="/client/support"
             element={
               <AdminRoute>
                 <AdminEnquiries />
@@ -245,7 +270,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/categories"
+            path="/client/categories"
             element={
               <AdminRoute>
                 <AdminCategories />
@@ -253,7 +278,15 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/enquiries"
+            path="/client/banners"
+            element={
+              <AdminRoute>
+                <AdminBanners />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/client/enquiries"
             element={
               <AdminRoute>
                 <AdminEnquiries />
@@ -261,7 +294,7 @@ function AppShell() {
             }
           />
           <Route
-            path="/admin/subscribers"
+            path="/client/subscribers"
             element={
               <AdminRoute>
                 <AdminSubscribers />
@@ -269,14 +302,31 @@ function AppShell() {
             }
           />
 
+          {/* Legacy /admin/* redirects -> /client/* (keeps /admin/login & /admin-portal untouched) */}
+          <Route path="/admin" element={<Navigate to="/client" replace />} />
+          <Route path="/admin/store" element={<Navigate to="/client/store" replace />} />
+          <Route path="/admin/products" element={<Navigate to="/client/products" replace />} />
+          <Route path="/admin/sales" element={<Navigate to="/client/sales" replace />} />
+          <Route path="/admin/orders" element={<Navigate to="/client/orders" replace />} />
+          <Route path="/admin/trials" element={<Navigate to="/client/trials" replace />} />
+          <Route path="/admin/playground" element={<Navigate to="/client/playground" replace />} />
+          <Route path="/admin/credits" element={<Navigate to="/client/credits" replace />} />
+          <Route path="/admin/help" element={<Navigate to="/client/help" replace />} />
+          <Route path="/admin/support" element={<Navigate to="/client/support" replace />} />
+          <Route path="/admin/categories" element={<Navigate to="/client/categories" replace />} />
+          <Route path="/admin/banners" element={<Navigate to="/client/banners" replace />} />
+          <Route path="/admin/enquiries" element={<Navigate to="/client/enquiries" replace />} />
+          <Route path="/admin/subscribers" element={<Navigate to="/client/subscribers" replace />} />
+
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </main>
-      {!isDashboardRoute && <FittingRoomPanel />}
-      {!isDashboardRoute && <WhatsAppButton />}
-      {!isDashboardRoute && <MobileBottomNav />}
-      {!isDashboardRoute && <PWAInstallPrompt />}
-      {!isDashboardRoute && <Footer />}
+          </main>
+          {!hideChrome && <WhatsAppButton />}
+          {!hideChrome && <MobileBottomNav />}
+          {!hideChrome && <PWAInstallPrompt />}
+          {!hideChrome && <Footer />}
+        </div>
+      </div>
     </div>
   );
 }

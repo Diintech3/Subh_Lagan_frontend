@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck,
   ArrowRight,
@@ -28,7 +29,6 @@ const HeroBanner = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
   const [dragStartRotation, setDragStartRotation] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
   const [isSnapping, setIsSnapping] = useState(false);
   const [quickViewLook, setQuickViewLook] = useState(null);
   const dragDistanceRef = useRef(0);
@@ -42,7 +42,7 @@ const HeroBanner = () => {
   );
 
   const { addToCart, items = [], updateQuantity, removeFromCart } = useCart();
-  const { tryOnProduct } = useTryOn();
+  const { tryOnProduct, openProductPanel } = useTryOn();
   const navigate = useNavigate();
   const [modalQty, setModalQty] = useState(1);
   const [sectionQty, setSectionQty] = useState(1);
@@ -87,6 +87,7 @@ const HeroBanner = () => {
     : 0;
 
   // Slow clockwise 3D rotation (~4.5 deg/sec => 80s for 1 complete revolution)
+  // Keeps rotating smoothly even on hover or while Try-On panel is open; pauses only during drag/snap
   useEffect(() => {
     const SPEED_DEG_PER_SEC = 4.5;
 
@@ -95,7 +96,7 @@ const HeroBanner = () => {
         const deltaSec = (time - lastTimeRef.current) / 1000;
         const safeDelta = Math.min(deltaSec, 0.1);
 
-        if (!isDragging && !isHovered && !isSnapping) {
+        if (!isDragging && !isSnapping) {
           // Clockwise rotation: subtract angle so models move clockwise around turntable
           setCurrentRotation((prev) => prev - SPEED_DEG_PER_SEC * safeDelta);
         }
@@ -107,8 +108,9 @@ const HeroBanner = () => {
     requestRef.current = requestAnimationFrame(animate);
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
+      lastTimeRef.current = null;
     };
-  }, [isDragging, isHovered, isSnapping]);
+  }, [isDragging, isSnapping]);
 
   // Calculate ensemble total
   const totalBundlePrice = currentLook.items.reduce((acc, it) => acc + it.price, 0);
@@ -148,9 +150,23 @@ const HeroBanner = () => {
     if (diff < -count / 2) diff += count;
     triggerSnap(Math.round(currentRotation / 36) * 36 - diff * (360 / count));
     
-    // Open Quick View & Instant Order modal for this look
-    if (looks[targetIdx]) {
-      setQuickViewLook(looks[targetIdx]);
+    // Open Fixed Left Product Panel (or switch dress if Try-On is already active)
+    const clickedLook = looks[targetIdx];
+    if (clickedLook) {
+      const mainItem = clickedLook.items?.find((it) => it.isMain) || clickedLook.items?.[0] || {};
+      const totalPrice = clickedLook.items?.reduce((acc, it) => acc + it.price, 0) || mainItem.price || 19999;
+      const totalOrig = clickedLook.items?.reduce((acc, it) => acc + (it.originalPrice || it.price), 0) || mainItem.originalPrice || 24999;
+      openProductPanel({
+        _id: mainItem.id || `look-${clickedLook.id}`,
+        name: mainItem.name || clickedLook.lookTitle,
+        fabric: mainItem.detail || clickedLook.tagline || 'Pure Silk Saree',
+        categoryName: clickedLook.tagline?.split('•')[0]?.trim() || 'Royal Silk',
+        price: totalPrice,
+        originalPrice: totalOrig,
+        image: clickedLook.cropImage || mainItem.image || clickedLook.modelImage,
+        drapedPreview: clickedLook.modelImage,
+        slug: clickedLook.sareeSlug || '',
+      });
     }
   };
 
@@ -333,20 +349,20 @@ const HeroBanner = () => {
   const isTablet = windowWidth >= 640 && windowWidth < 1024;
   const isLaptop = windowWidth >= 1024 && windowWidth < 1280;
 
-  // Horizontal Radius (Rx): Full screen width runway
+  // Horizontal Radius (Rx): Full screen width runway (balanced for narrow phones)
   const Rx = isMobile
-    ? Math.max(210, Math.min(250, (windowWidth - 20) * 0.60))
+    ? Math.max(125, Math.min(165, windowWidth * 0.40))
     : isTablet
     ? Math.min(320, windowWidth * 0.38)
     : isLaptop
     ? 400
     : 470;
 
-  const maxFloorDepth = isMobile ? 26 : isTablet ? 48 : 68;
+  const maxFloorDepth = isMobile ? 22 : isTablet ? 48 : 68;
 
   // Turntable dimensions on the floor (strictly matching the 3D orbit perimeter)
   const turntableWidth = isMobile
-    ? Math.round(Rx * 2.05)
+    ? Math.round(Rx * 2.15)
     : isTablet
     ? 620
     : isLaptop
@@ -355,8 +371,8 @@ const HeroBanner = () => {
 
   const turntableScaleY = isMobile ? 0.22 : isTablet ? 0.22 : 0.20;
   const turntableHeight = Math.round(turntableWidth * turntableScaleY);
-  const turntableBottomOffset = isMobile ? 80 : isTablet ? 155 : 185;
-  const modelBottomOffset = isMobile ? 75 : isTablet ? 150 : 180;
+  const turntableBottomOffset = isMobile ? 14 : isTablet ? 155 : 185;
+  const modelBottomOffset = isMobile ? 10 : isTablet ? 150 : 180;
 
   // 3D Circular Orbit calculations: all 10 models rotate in a real 3D circle
   const getModelStyle = (idx) => {
@@ -370,24 +386,22 @@ const HeroBanner = () => {
     const rad = (effAngle * Math.PI) / 180;
     const z = Math.cos(rad); // +1 at front, -1 at back
 
-    // Smooth horizontal position with continuous outward separation on mobile to prevent models from sticking to center
+    // Smooth horizontal position with gentle outward separation on mobile
     const sinVal = Math.sin(rad);
     const lateralClearance = isMobile
-      ? Math.sign(sinVal) * Math.pow(Math.abs(sinVal), 0.65) * 75
+      ? Math.sign(sinVal) * Math.pow(Math.abs(sinVal), 0.75) * 28
       : 0;
     const x = sinVal * Rx + lateralClearance;
     const y = ((1 - z) / 2) * maxFloorDepth;
 
-    // 3D perspective scale:
-    // On mobile: Dramatic Center Spotlight Zoom (~1.88 at center front for large height & width, ~1.12 flanking)
-    // On desktop: Center is 1.40, flanking 1.10
+    // 3D perspective scale: fills mobile stage cleanly with zero huge top gap
     const depthRatio = (z + 1) / 2;
     const focalBoost = isMobile
-      ? Math.pow(Math.max(0, z), 5.0) * 1.05
+      ? Math.pow(Math.max(0, z), 4.0) * 0.34
       : Math.pow(Math.max(0, z), 3.5) * 0.36;
 
-    const baseMin = isMobile ? 0.38 : 0.52;
-    const depthMul = isMobile ? 0.44 : 0.48;
+    const baseMin = isMobile ? 0.46 : 0.52;
+    const depthMul = isMobile ? 0.30 : 0.48;
     const scale = (baseMin + depthRatio * depthMul + focalBoost).toFixed(3);
 
     const isCenter = Math.abs(effAngle) < 18;
@@ -526,28 +540,16 @@ const HeroBanner = () => {
 
   return (
     <div className="relative isolate bg-[#FAF7F2] border-b border-stone-200 overflow-hidden select-none">
-      <div className="max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 pb-6 lg:pb-8">
+      <div className="max-w-[1550px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-8 lg:pt-10 pb-3 sm:pb-6 lg:pb-8">
         
         {/* ========================================================= */}
         {/* SECTION 1: FULL-WIDTH 3D VIRTUAL SAREE RUNWAY            */}
         {/* ========================================================= */}
         <div className="w-full flex flex-col justify-between">
-          {/* Header Row: Left-Aligned Title (Refined Compact Typography) */}
-          <div className="space-y-0 relative z-10 text-left -mt-0.5 sm:-mt-1">
-            <h1 className="font-serif text-sm sm:text-base lg:text-lg font-bold text-stone-900 tracking-tight leading-tight">
-              Try the Look.
-            </h1>
-            <p className="text-[10px] sm:text-[11px] text-stone-500 font-medium tracking-wide">
-              Powered by TryoAI
-            </p>
-          </div>
-
           {/* Runway Stage with Floor Ambient Shadow and Circular Turntable */}
           <div
-            className="relative -mt-2 mb-24 sm:-mt-3 sm:mb-4 flex items-center justify-center min-h-[500px] sm:min-h-[540px] lg:min-h-[620px] cursor-grab active:cursor-grabbing select-none"
-            onMouseEnter={() => setIsHovered(true)}
+            className="relative mt-0 mb-[124px] sm:mb-4 flex items-center justify-center min-h-[310px] sm:min-h-[580px] lg:min-h-[640px] cursor-grab active:cursor-grabbing select-none"
             onMouseLeave={() => {
-              setIsHovered(false);
               if (isDragging) setIsDragging(false);
             }}
             onTouchStart={handlePointerDown}
@@ -607,7 +609,7 @@ const HeroBanner = () => {
             </div>
 
             {/* Models Lineup (All 10 Saree Models in 3D Full-Width Orbiting Circle) */}
-            <div className="relative flex items-end justify-center w-full max-w-7xl h-[470px] sm:h-[510px] lg:h-[600px]">
+            <div className="relative flex items-end justify-center w-full max-w-7xl h-[305px] sm:h-[510px] lg:h-[600px]">
               {looks.map((look, idx) => {
                 const isActive = idx === activeLookIndex;
                 const style = getModelStyle(idx);
@@ -626,7 +628,7 @@ const HeroBanner = () => {
                     className="absolute cursor-pointer flex flex-col items-center group"
                   >
                     {/* Transparent Standing Model */}
-                    <div className="relative w-44 sm:w-56 lg:w-64 h-[410px] sm:h-[470px] lg:h-[540px] flex items-end justify-center">
+                    <div className="relative w-44 sm:w-56 lg:w-64 h-[260px] sm:h-[470px] lg:h-[540px] flex items-end justify-center">
                       {/* Soft Backdrop Spotlight Halo behind active model */}
                       {isActive && (
                         <div className="absolute inset-0 -top-6 bg-radial from-gold/20 via-gold/5 to-transparent rounded-full filter blur-xl pointer-events-none -z-10"></div>
@@ -656,16 +658,25 @@ const HeroBanner = () => {
             </div>
 
             {/* ========================================================= */}
-            {/* FLOATING RUNWAY SAREE CARD (Docked to Left Corner on Mobile) */}
+            {/* FLOATING RUNWAY SAREE CARD (Centered on Mobile & Desktop) */}
             {/* ========================================================= */}
             <div
-              className="absolute -bottom-[75px] sm:bottom-4 left-2.5 xs:left-3.5 sm:left-1/2 translate-x-0 sm:-translate-x-1/2 z-20 bg-white/95 backdrop-blur-md border border-gold/50 rounded-2xl sm:rounded-3xl p-2 xs:p-2.5 sm:p-3 shadow-luxury flex items-stretch gap-2 xs:gap-2.5 sm:gap-3.5 w-[calc(100%-80px)] xs:w-[calc(100%-88px)] sm:w-auto max-w-[280px] xs:max-w-[310px] sm:max-w-[405px] h-[135px] xs:h-[140px] sm:h-[150px] transition-all duration-300 cursor-default select-none"
+              className="absolute -bottom-[118px] sm:bottom-4 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur-md border border-gold/50 rounded-2xl sm:rounded-3xl p-2 xs:p-2.5 sm:p-3 shadow-luxury w-[calc(100%-8px)] sm:w-[395px] max-w-[395px] h-[116px] xs:h-[130px] sm:h-[150px] overflow-hidden cursor-default select-none"
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
               onMouseMove={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
             >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={currentLook.id}
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-stretch gap-2 xs:gap-2.5 sm:gap-3.5 w-full h-full"
+                >
               {/* Saree Thumbnail (Tall vertical portrait preview of actual saree model - 3x height) */}
               <Link
                 to={currentLook.sareeSlug ? `/product/${currentLook.sareeSlug}` : '#'}
@@ -774,6 +785,8 @@ const HeroBanner = () => {
                   </button>
                 </div>
               </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         </div>

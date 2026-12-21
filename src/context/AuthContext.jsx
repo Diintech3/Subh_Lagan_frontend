@@ -1,46 +1,84 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { authApi, managementApi } from '../services/api.js';
+import {
+  getPortalFromPath,
+  getActiveToken,
+  setActiveToken,
+  removeActiveToken,
+} from '../utils/portalAuth.js';
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
+  const location = useLocation();
+  const activePortal = getPortalFromPath(location.pathname);
+
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem('sls_token') || null);
+  const [token, setToken] = useState(() => getActiveToken(activePortal) || null);
   const [loading, setLoading] = useState(true);
   const [isImpersonating, setIsImpersonating] = useState(() => !!sessionStorage.getItem('sls_impersonator_token'));
 
-  // Load user data on app mount if token exists
+  // Sync token when switching between portals (superadmin, admin, client, customer)
   useEffect(() => {
+    const portalToken = getActiveToken(activePortal) || null;
+    if (portalToken !== token) {
+      setLoading(true);
+      setToken(portalToken);
+      if (!portalToken) {
+        setUser(null);
+        setLoading(false);
+      }
+    }
+  }, [activePortal]);
+
+  // Load user data on mount / portal switch if token exists
+  useEffect(() => {
+    let cancelled = false;
     const fetchUser = async () => {
       if (!token) {
+        setUser(null);
         setLoading(false);
         return;
       }
+      setLoading(true);
       try {
         const response = await authApi.getMe();
-        if (response.success) {
+        if (!cancelled && response.success) {
           setUser(response.user);
         }
       } catch (error) {
-        console.error('Session expired or invalid:', error.message);
-        localStorage.removeItem('sls_token');
-        setToken(null);
-        setUser(null);
+        console.error('Auth verification error:', error.message);
+        // Only clear saved login token if the server explicitly rejects it (401/403).
+        // Keep token on network blips, server restarts, or temporary 5xx errors.
+        if (error?.status === 401 || error?.status === 403) {
+          removeActiveToken(activePortal);
+          if (!cancelled) {
+            setToken(null);
+            setUser(null);
+          }
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchUser();
-  }, [token]);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, activePortal]);
 
   // Login handler
-  const login = async (email, password) => {
+  const login = async (email, password, portalOverride) => {
+    const targetPortal = portalOverride || activePortal;
     try {
       const res = await authApi.login({ email, password });
       if (res.success) {
-        localStorage.setItem('sls_token', res.token);
+        setActiveToken(res.token, targetPortal);
         setToken(res.token);
         setUser(res.user);
         toast.success(`Welcome back, ${res.user.name}!`);
@@ -52,12 +90,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Google OAuth Login handler
+  // Google OAuth Login handler (Customer portal)
   const loginWithGoogle = async (googleData) => {
     try {
       const res = await authApi.googleLogin(googleData);
       if (res.success) {
-        localStorage.setItem('sls_token', res.token);
+        setActiveToken(res.token, 'customer');
         setToken(res.token);
         setUser(res.user);
         toast.success(`Welcome back, ${res.user.name}! ✨`);
@@ -90,7 +128,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await authApi.verifyMobileOtp({ phone, otp });
       if (res.success) {
-        localStorage.setItem('sls_token', res.token);
+        setActiveToken(res.token, activePortal);
         setToken(res.token);
         setUser(res.user);
         toast.success(`Welcome back, ${res.user.name}! ✨`);
@@ -108,7 +146,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await authApi.register(userData);
       if (res.success) {
-        localStorage.setItem('sls_token', res.token);
+        setActiveToken(res.token, 'customer');
         setToken(res.token);
         setUser(res.user);
         toast.success(`Welcome to Subh Lagan Sarees, ${res.user.name}!`);
@@ -120,9 +158,9 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Logout handler
+  // Logout handler (clears only the current portal session)
   const logout = () => {
-    localStorage.removeItem('sls_token');
+    removeActiveToken(activePortal);
     sessionStorage.removeItem('sls_impersonator_token');
     sessionStorage.removeItem('sls_impersonator_role');
     setIsImpersonating(false);
@@ -131,22 +169,18 @@ export const AuthProvider = ({ children }) => {
     toast.success('Logged out successfully');
   };
 
-  // Direct login / impersonation to client account
-  const impersonateAsClient = async (clientId) => {
+  // Direct login / impersonation to admin or client account (opens cleanly in new tab via portal-isolated token)
+  const impersonateAsClient = async (targetId) => {
     try {
-      const res = await managementApi.impersonateUser(clientId);
+      const res = await managementApi.impersonateUser(targetId);
       if (res.success && res.token) {
-        // Save original admin/superadmin token and role
-        if (!sessionStorage.getItem('sls_impersonator_token')) {
-          sessionStorage.setItem('sls_impersonator_token', token);
-          sessionStorage.setItem('sls_impersonator_role', user?.role || 'superadmin');
-        }
-        localStorage.setItem('sls_token', res.token);
-        setToken(res.token);
-        setUser(res.user);
-        setIsImpersonating(true);
-        toast.success(`Direct login to ${res.user.storeName || res.user.name} successful!`);
-        return { success: true, user: res.user };
+        const targetRole = res.user?.role;
+        const targetPortal = targetRole === 'admin' ? 'admin' : 'client';
+        const targetPath = targetRole === 'admin' ? '/admin-portal' : '/client';
+
+        setActiveToken(res.token, targetPortal);
+        toast.success(`Opening ${res.user.storeName || res.user.name} in new tab...`);
+        return { success: true, user: res.user, targetPath };
       }
       return { success: false, message: res.message || 'Direct login failed' };
     } catch (error) {
@@ -160,23 +194,15 @@ export const AuthProvider = ({ children }) => {
     try {
       const savedToken = sessionStorage.getItem('sls_impersonator_token');
       const savedRole = sessionStorage.getItem('sls_impersonator_role') || 'superadmin';
+      const returnPortal = savedRole === 'superadmin' ? 'superadmin' : 'admin';
 
       if (savedToken) {
         sessionStorage.removeItem('sls_impersonator_token');
         sessionStorage.removeItem('sls_impersonator_role');
-        localStorage.setItem('sls_token', savedToken);
+        removeActiveToken('client');
+        setActiveToken(savedToken, returnPortal);
         setToken(savedToken);
         setIsImpersonating(false);
-
-        // Fetch original admin/superadmin user
-        try {
-          const response = await authApi.getMe();
-          if (response.success) {
-            setUser(response.user);
-          }
-        } catch {
-          // If token fetch fails, the token useEffect will handle it
-        }
 
         const returnPath = savedRole === 'superadmin' ? '/superadmin' : '/admin-portal';
         toast.success(`Returned to ${savedRole === 'superadmin' ? 'SuperAdmin' : 'Admin'} Portal`);

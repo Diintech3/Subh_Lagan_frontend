@@ -1,13 +1,19 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { useTryOn } from '../../context/TryOnContext.jsx';
 import { useStore } from '../../context/StoreContext.jsx';
 
 const WhatsAppButton = () => {
   const { isOpen } = useTryOn();
   const { store } = useStore();
+  const location = useLocation();
 
-  // If virtual fitting room panel is open on small screen, hide to avoid obstruction
+  // If virtual fitting room panel is open, hide to avoid obstruction
   if (isOpen) return null;
+
+  // Hide on Product/Cart/Checkout/Wishlist/Profile on mobile so action buttons stay unobstructed
+  const hideOnMobileRoutes = ['/product', '/cart', '/checkout', '/wishlist', '/profile'];
+  const hideOnMobile = hideOnMobileRoutes.some((p) => location.pathname.startsWith(p));
 
   const rawNumber = (store?.whatsapp || '918147540362').replace(/\D/g, '');
   const phoneNumber = rawNumber.length === 10 ? `91${rawNumber}` : rawNumber;
@@ -18,21 +24,21 @@ const WhatsAppButton = () => {
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${message}`;
 
   return (
-    <div className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 block select-none">
+    <div className={`fixed bottom-[74px] right-3 sm:bottom-6 sm:right-6 z-40 select-none ${hideOnMobile ? 'hidden lg:block' : 'block'}`}>
       <a
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
         title={`Chat on WhatsApp (${storeName})`}
         aria-label="Connect on WhatsApp"
-        className="relative group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-full shadow-[0_8px_25px_rgba(37,211,102,0.45)] hover:shadow-[0_12px_35px_rgba(37,211,102,0.60)] transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
+        className="relative group flex items-center justify-center w-11 h-11 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-full shadow-[0_8px_25px_rgba(37,211,102,0.45)] hover:shadow-[0_12px_35px_rgba(37,211,102,0.60)] transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
       >
         {/* Subtle pulsating live glow halo */}
         <span className="absolute inset-0 rounded-full bg-[#25D366] opacity-35 animate-ping pointer-events-none -z-10"></span>
 
         {/* WhatsApp Icon Only */}
         <svg
-          className="w-6 h-6 sm:w-7 sm:h-7 fill-white drop-shadow-xs"
+          className="w-5 h-5 sm:w-7 sm:h-7 fill-white drop-shadow-xs"
           viewBox="0 0 24 24"
           aria-hidden="true"
         >

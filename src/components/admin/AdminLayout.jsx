@@ -19,6 +19,8 @@ import {
   Sparkles,
   ArrowLeft,
   Store,
+  Layers,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
@@ -45,57 +47,60 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
     ? `/store/${clientStoreSlug}`
     : '/';
 
-  // Section 1: Main Tabs requested by user
-  // Overview, Add Product, Trials, Playground, Credits, Sales
+  // Section 1: Main Tabs (clean & optimized)
   const mainNavItems = [
     {
-      to: '/admin',
+      to: '/client',
       end: true,
       label: 'Overview',
       icon: LayoutDashboard,
     },
     {
-      to: '/admin/products',
-      label: 'All Sarees',
+      to: '/client/products',
+      label: 'Products',
       icon: ShoppingBag,
     },
     {
-      to: '/admin/trials',
+      to: '/client/categories',
+      label: 'Categories',
+      icon: Layers,
+    },
+    {
+      to: '/client/banners',
+      label: 'Banners',
+      icon: ImageIcon,
+    },
+    {
+      to: '/client/sales',
+      label: 'Orders',
+      icon: TrendingUp,
+    },
+    {
+      to: '/client/trials',
       label: 'Trials',
       icon: Shirt,
     },
     {
-      to: '/admin/playground',
+      to: '/client/playground',
       label: 'Playground',
       icon: Wand2,
     },
-    {
-      to: '/admin/credits',
-      label: 'Credits',
-      icon: Coins,
-    },
-    {
-      to: '/admin/sales',
-      label: 'Sales',
-      icon: TrendingUp,
-    },
   ];
 
-  // Section 2: Secondary Tabs requested by user
-  // Help, Support, Credits
+  // Section 2: Secondary Tabs (Credits kept only here)
   const secondaryNavItems = [
     {
-      to: '/admin/help',
+      to: '/client/help',
       label: 'Help',
       icon: HelpCircle,
     },
     {
-      to: '/admin/support',
+      to: '/client/support',
       label: 'Support',
       icon: LifeBuoy,
     },
     {
-      to: '/admin/credits',
+      to: '/client/credits',
       label: 'Credits',
       icon: Coins,
     },
@@ -145,7 +150,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
         <div className="flex flex-col flex-1 overflow-hidden">
           {/* Brand Header */}
           <div className="p-5 border-b border-gold/20 flex items-center justify-between shrink-0">
-            <Link to="/admin" className="flex items-center gap-3 group">
+            <Link to="/client" className="flex items-center gap-3 group">
               <img
                 src="/logo.png"
                 alt="Subh Lagan Sarees"
@@ -184,7 +189,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
                       end={item.end}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) => {
-                        const active = isActive || (item.to === '/admin/products' && (window.location.pathname === '/admin/store' || window.location.pathname === '/admin/products'));
+                        const active = isActive || (item.to === '/client/products' && (window.location.pathname === '/client/store' || window.location.pathname === '/client/products'));
                         return `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${
                           active
                             ? 'bg-gold text-primary font-extrabold shadow-md shadow-gold/20 translate-x-1'

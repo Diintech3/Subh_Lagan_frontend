@@ -59,7 +59,7 @@ const LoginModal = ({ isOpen, onClose }) => {
       } else if (role === 'admin') {
         navigate('/admin-portal');
       } else if (role === 'client') {
-        navigate('/admin');
+        navigate('/client');
       }
     }
   };
@@ -82,7 +82,7 @@ const LoginModal = ({ isOpen, onClose }) => {
         } else if (role === 'admin') {
           navigate('/admin-portal');
         } else if (role === 'client') {
-          navigate('/admin');
+          navigate('/client');
         }
       } else {
         toast.error(res?.message || 'Google Sign-In failed', { id: 'google-login' });

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   User,
@@ -13,6 +15,9 @@ import {
   Package,
   UserCheck,
   ShieldCheck,
+  MapPin,
+  Shirt,
+  Coins,
   Store,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -29,9 +34,19 @@ const Navbar = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [headerBottom, setHeaderBottom] = useState(88);
 
+  const headerRef = useRef(null);
   const searchInputRef = useRef(null);
   const userMenuRef = useRef(null);
+  const mobileSheetRef = useRef(null);
+
+  const handleToggleUserMenu = () => {
+    if (!userMenuOpen && headerRef.current) {
+      setHeaderBottom(Math.round(headerRef.current.getBoundingClientRect().bottom));
+    }
+    setUserMenuOpen((prev) => !prev);
+  };
 
   const { user, isAuthenticated, logout, loginWithGoogle } = useAuth();
   const { totalQuantity } = useCart();
@@ -80,9 +95,13 @@ const Navbar = () => {
   // Click outside listener for user dropdown
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
-        setUserMenuOpen(false);
+      if (
+        (userMenuRef.current && userMenuRef.current.contains(e.target)) ||
+        (mobileSheetRef.current && mobileSheetRef.current.contains(e.target))
+      ) {
+        return;
       }
+      setUserMenuOpen(false);
     };
     if (userMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
@@ -175,20 +194,13 @@ const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/90 backdrop-blur-md border-b border-stone-200/70 shadow-sm transition-all duration-200">
+    <header ref={headerRef} className="sticky top-0 z-[100] bg-white/90 backdrop-blur-md border-b border-stone-200/70 shadow-sm transition-all duration-200">
       <div className="max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Single Compact Top Row Header matching logo height */}
         <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20">
           
-          {/* Left Side: Brand Logo & Mobile Menu (Shifted to Left) */}
-          <div className="flex items-center h-full space-x-1 sm:space-x-2">
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 sm:p-2 rounded-lg text-brandText hover:text-primary hover:bg-cream transition focus:outline-none lg:hidden cursor-pointer"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+          {/* Left Side: Brand Logo (Clean app-like header — mobile nav lives in bottom bar & profile drawer) */}
+          <div className="flex items-center h-full">
 
             {isBoutiqueStore ? (
               <Link
@@ -281,7 +293,7 @@ const Navbar = () => {
             <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
-                onClick={() => setUserMenuOpen((prev) => !prev)}
+                onClick={handleToggleUserMenu}
                 className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer relative ${
                   userMenuOpen
                     ? 'bg-primary text-white'
@@ -291,84 +303,68 @@ const Navbar = () => {
                 aria-label="User Account"
                 aria-expanded={userMenuOpen}
               >
-                <User className="w-4 h-4 sm:w-5 sm:h-5" />
-                {isAuthenticated && (
+                {userMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <User className="w-4 h-4 sm:w-5 sm:h-5" />}
+                {isAuthenticated && !userMenuOpen && (
                   <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 border border-white" />
                 )}
               </button>
 
-              {/* Luxury Customer Account Dropdown Card */}
+              {/* Desktop Dropdown (sm+) & Portaled Mobile Bottom Sheet (< sm) */}
               {userMenuOpen && (
-                <div className="absolute right-0 top-full mt-2.5 z-50 w-72 sm:w-80 bg-gradient-to-b from-[#141C18] to-[#0A0F0D] border border-gold/30 rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-4 text-white animate-in fade-in slide-in-from-top-2 duration-150 select-none overflow-hidden ring-1 ring-gold/15">
-                  
-                  {/* Golden Top Accent Line */}
-                  <div className="absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent rounded-full" />
+                <>
+                  {/* Desktop Dropdown anchored to User icon */}
+                  <div className="hidden sm:block absolute right-0 top-full mt-2.5 w-80 rounded-2xl z-[120] bg-[#FFFDF9] border border-gold/45 shadow-[0_20px_50px_rgba(66,16,30,0.22)] p-4 text-brandText animate-in fade-in slide-in-from-top-2 duration-150 select-none overflow-hidden">
+                    {/* Royal Maroon & Gold Top Accent Line (Desktop) */}
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-gold to-primary rounded-t-2xl" />
 
                   {/* ========================================= */}
                   {/* UNAUTHENTICATED STATE                     */}
                   {/* ========================================= */}
                   {!isAuthenticated ? (
-                    <div className="pb-3 border-b border-white/10 space-y-2.5">
+                    <div className="pb-3 pt-1 border-b border-gold/25 space-y-2.5">
                       <div className="text-center pb-0.5">
-                        <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#D4AF37] block">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary block">
                           Subh Lagan Sarees
                         </span>
-                        <p className="text-xs text-stone-400 mt-0.5">
-                          Access your royal saree orders & wishlist
+                        <p className="text-xs text-brandText-light mt-0.5">
+                          Sign in to view orders, wishlist & 5 free AI trials
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={handleGoogleSignIn}
-                        className="w-full py-2.5 px-4 bg-white hover:bg-stone-50 text-stone-900 text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-2.5 cursor-pointer active:scale-98 border border-stone-200"
+                      <Link
+                        to="/login"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="w-full py-2.5 px-4 bg-primary hover:bg-primary-light text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                       >
-                        <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24">
-                          <path
-                            fill="#4285F4"
-                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                          />
-                        </svg>
-                        <span>Continue with Google</span>
-                      </button>
+                        <User className="w-4 h-4 text-gold-light" />
+                        <span>Sign In</span>
+                      </Link>
                     </div>
                   ) : (
                     /* ========================================= */
-                    /* AUTHENTICATED STATE: LUXURY USER HEADER   */
+                    /* AUTHENTICATED STATE: BRAND USER HEADER    */
                     /* ========================================= */
-                    <div className="p-3 bg-white/[0.04] rounded-xl border border-white/10 mb-2 flex items-center gap-3">
+                    <div className="p-3 bg-cream rounded-xl border border-gold/30 mb-2 mt-1 flex items-center gap-3">
                       {/* Avatar */}
                       <div className="relative flex-shrink-0">
                         {user?.profileImage ? (
                           <img
                             src={user.profileImage}
                             alt={user.name}
-                            className="w-11 h-11 rounded-full object-cover ring-2 ring-gold/60 shadow-md"
+                            className="w-11 h-11 rounded-full object-cover ring-2 ring-gold/60 shadow-sm"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D4AF37] to-[#8C6D23] text-stone-950 font-bold font-serif text-sm flex items-center justify-center ring-2 ring-gold/40 shadow-md">
+                          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary to-primary-dark text-gold-light font-bold font-serif text-sm flex items-center justify-center ring-2 ring-gold/50 shadow-sm">
                             {getUserInitials(user?.name)}
                           </div>
                         )}
-                        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#141C18]" />
+                        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-cream" />
                       </div>
 
                       {/* User Info */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#D4AF37] bg-gold/10 px-1.5 py-0.5 rounded-sm">
+                          <span className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-primary bg-primary/10 px-1.5 py-0.5 rounded-sm">
                             {user?.role === 'superadmin'
                               ? 'SuperAdmin'
                               : user?.role === 'admin'
@@ -378,10 +374,10 @@ const Navbar = () => {
                               : 'Customer'}
                           </span>
                         </div>
-                        <p className="font-serif text-sm font-bold text-white truncate mt-0.5 capitalize">
+                        <p className="font-serif text-sm font-bold text-brandText truncate mt-0.5 capitalize">
                           {user?.name || 'Customer'}
                         </p>
-                        <p className="text-[11px] text-stone-400 font-mono truncate">
+                        <p className="text-[11px] text-brandText-light font-mono truncate">
                           {user?.phone ? `+91 ${user.phone}` : user?.email}
                         </p>
                       </div>
@@ -391,19 +387,19 @@ const Navbar = () => {
                   {/* ========================================= */}
                   {/* MENU LINKS LIST                           */}
                   {/* ========================================= */}
-                  <div className="space-y-1 pt-1 text-sm font-sans">
+                  <div className="space-y-1 pt-1.5 text-sm font-sans">
                     {/* Staff Portal Shortcuts */}
                     {user?.role === 'superadmin' && (
                       <Link
                         to="/superadmin"
                         onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-purple-200 bg-purple-950/40 hover:bg-purple-900/50 border border-purple-500/30 transition-all group"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 border border-primary/20 transition-all group"
                       >
                         <span className="flex items-center gap-2.5">
-                          <ShieldCheck className="w-4 h-4 text-purple-400" />
+                          <ShieldCheck className="w-4 h-4 text-primary" />
                           <span>SuperAdmin Portal</span>
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-purple-400/60 group-hover:translate-x-0.5 transition-transform" />
+                        <ChevronRight className="w-3.5 h-3.5 text-primary/60 group-hover:translate-x-0.5 transition-transform" />
                       </Link>
                     )}
 
@@ -411,27 +407,27 @@ const Navbar = () => {
                       <Link
                         to="/admin-portal"
                         onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 bg-amber-950/30 hover:bg-amber-900/40 border border-amber-500/20 transition-all group"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-gold/15 hover:bg-gold/25 border border-gold/40 transition-all group"
                       >
                         <span className="flex items-center gap-2.5">
-                          <Store className="w-4 h-4 text-amber-400" />
+                          <Store className="w-4 h-4 text-gold-dark" />
                           <span>Admin Portal</span>
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-amber-400/60 group-hover:translate-x-0.5 transition-transform" />
+                        <ChevronRight className="w-3.5 h-3.5 text-gold-dark/70 group-hover:translate-x-0.5 transition-transform" />
                       </Link>
                     )}
 
                     {user?.role === 'client' && (
                       <Link
-                        to="/admin"
+                        to="/client"
                         onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 bg-amber-950/30 hover:bg-amber-900/40 border border-amber-500/20 transition-all group"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-gold/15 hover:bg-gold/25 border border-gold/40 transition-all group"
                       >
                         <span className="flex items-center gap-2.5">
-                          <Store className="w-4 h-4 text-amber-400" />
+                          <Store className="w-4 h-4 text-gold-dark" />
                           <span>Store Dashboard</span>
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-amber-400/60 group-hover:translate-x-0.5 transition-transform" />
+                        <ChevronRight className="w-3.5 h-3.5 text-gold-dark/70 group-hover:translate-x-0.5 transition-transform" />
                       </Link>
                     )}
 
@@ -439,84 +435,215 @@ const Navbar = () => {
                     <Link
                       to={isAuthenticated ? "/profile" : "/login"}
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-stone-200 hover:text-white hover:bg-white/[0.06] transition-all group"
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-brandText hover:text-primary hover:bg-cream transition-all group"
                     >
                       <span className="flex items-center gap-2.5 font-medium">
-                        <User className="w-4 h-4 text-[#D4AF37]/80 group-hover:text-[#D4AF37] transition-colors" />
+                        <User className="w-4 h-4 text-gold-dark group-hover:text-primary transition-colors" />
                         <span>My Account</span>
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-stone-600 group-hover:text-stone-400 group-hover:translate-x-0.5 transition-all" />
+                      <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </Link>
 
                     <Link
                       to={isAuthenticated ? "/profile?tab=orders" : "/login"}
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-stone-200 hover:text-white hover:bg-white/[0.06] transition-all group"
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-brandText hover:text-primary hover:bg-cream transition-all group"
                     >
                       <span className="flex items-center gap-2.5 font-medium">
-                        <Package className="w-4 h-4 text-[#D4AF37]/80 group-hover:text-[#D4AF37] transition-colors" />
+                        <Package className="w-4 h-4 text-gold-dark group-hover:text-primary transition-colors" />
                         <span>Orders</span>
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-stone-600 group-hover:text-stone-400 group-hover:translate-x-0.5 transition-all" />
+                      <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </Link>
 
                     <Link
-                      to="/wishlist"
+                      to={isAuthenticated ? "/profile?tab=looks" : "/login"}
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-stone-200 hover:text-white hover:bg-white/[0.06] transition-all group"
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-brandText hover:text-primary hover:bg-cream transition-all group"
                     >
                       <span className="flex items-center gap-2.5 font-medium">
-                        <Heart className="w-4 h-4 text-[#D4AF37]/80 group-hover:text-[#D4AF37] transition-colors" />
-                        <span>Wishlist</span>
+                        <Shirt className="w-4 h-4 text-gold-dark group-hover:text-primary transition-colors" />
+                        <span>My Looks</span>
                       </span>
-                      {wishlist.length > 0 ? (
-                        <span className="text-[10px] bg-gold/20 text-[#D4AF37] border border-gold/40 font-bold px-2 py-0.5 rounded-full">
-                          {wishlist.length}
-                        </span>
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-stone-600 group-hover:text-stone-400 group-hover:translate-x-0.5 transition-all" />
-                      )}
+                      <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </Link>
 
                     <Link
-                      to="/cart"
+                      to={isAuthenticated ? "/profile?tab=credits" : "/login"}
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-stone-200 hover:text-white hover:bg-white/[0.06] transition-all group"
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-brandText hover:text-primary hover:bg-cream transition-all group"
                     >
                       <span className="flex items-center gap-2.5 font-medium">
-                        <ShoppingBag className="w-4 h-4 text-[#D4AF37]/80 group-hover:text-[#D4AF37] transition-colors" />
-                        <span>Cart</span>
+                        <Coins className="w-4 h-4 text-gold-dark group-hover:text-primary transition-colors" />
+                        <span>Try-On Credits</span>
                       </span>
-                      {totalQuantity > 0 ? (
-                        <span className="text-[10px] bg-primary text-white font-bold px-2 py-0.5 rounded-full shadow-xs">
-                          {totalQuantity}
-                        </span>
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-stone-600 group-hover:text-stone-400 group-hover:translate-x-0.5 transition-all" />
-                      )}
+                      <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                    </Link>
+
+                    <Link
+                      to={isAuthenticated ? "/profile?tab=addresses" : "/login"}
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-[13px] text-brandText hover:text-primary hover:bg-cream transition-all group"
+                    >
+                      <span className="flex items-center gap-2.5 font-medium">
+                        <MapPin className="w-4 h-4 text-gold-dark group-hover:text-primary transition-colors" />
+                        <span>Addresses</span>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </Link>
                   </div>
 
                   {/* ========================================= */}
-                  {/* LOGOUT BUTTON (MODERN REFINED STYLING)   */}
+                  {/* LOGOUT BUTTON                             */}
                   {/* ========================================= */}
                   {isAuthenticated && (
-                    <div className="pt-2.5 mt-2 border-t border-white/10">
+                    <div className="pt-2.5 mt-2 border-t border-gold/25">
                       <button
                         type="button"
                         onClick={() => {
                           logout();
                           setUserMenuOpen(false);
                         }}
-                        className="w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98"
+                        className="w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-rose-400" />
+                        <LogOut className="w-3.5 h-3.5 text-rose-600" />
                         <span>Logout</span>
                       </button>
                     </div>
                   )}
-                </div>
+                  </div>
+                </>
               )}
+
+              {/* Mobile Compact Right-Side Animated Drawer (Outside condition so exit animation plays smoothly!) */}
+              {createPortal(
+                    <AnimatePresence>
+                      {userMenuOpen && (
+                        <div
+                          className="sm:hidden fixed inset-x-0 bottom-0 z-[9990] flex justify-end items-start select-none"
+                          style={{ top: `${headerBottom}px` }}
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label="Account Menu"
+                        >
+                          {/* Subtle fading backdrop strictly below header */}
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="absolute inset-0 bg-black/35"
+                            onClick={() => setUserMenuOpen(false)}
+                          />
+
+                          {/* Compact Auto-Height Panel Sliding Smoothly Right → Left */}
+                          <motion.div
+                            ref={mobileSheetRef}
+                            initial={{ x: '100%' }}
+                            animate={{ x: 0 }}
+                            exit={{ x: '100%' }}
+                            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                            className="relative w-[240px] max-w-[78vw] max-h-[calc(100%-16px)] overflow-y-auto bg-[#FFFDF9] border-l border-b border-gold/45 rounded-bl-2xl shadow-[-10px_14px_35px_rgba(66,16,30,0.2)] text-brandText p-3 space-y-2.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {isAuthenticated ? (
+                              <div className="flex items-center gap-2.5 pb-2.5 border-b border-gold/25">
+                                {user?.profileImage ? (
+                                  <img
+                                    src={user.profileImage}
+                                    alt={user.name}
+                                    className="w-9 h-9 rounded-full object-cover ring-1 ring-gold/60 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-primary text-gold-light font-bold font-serif text-xs flex items-center justify-center shrink-0">
+                                    {getUserInitials(user?.name)}
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-serif text-xs font-bold text-brandText truncate capitalize">
+                                    {user?.name || 'Customer'}
+                                  </p>
+                                  <p className="text-[10px] text-brandText-light truncate">
+                                    {user?.phone ? `+91 ${user.phone}` : user?.email}
+                                  </p>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="pb-2.5 border-b border-stone-200">
+                                <Link
+                                  to="/login"
+                                  onClick={() => setUserMenuOpen(false)}
+                                  className="w-full py-2.5 px-3 bg-primary hover:bg-primary-light text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs flex items-center justify-center gap-1.5"
+                                >
+                                  <User className="w-3.5 h-3.5 text-gold-light" />
+                                  <span>Sign In</span>
+                                </Link>
+                              </div>
+                            )}
+
+                            {/* Clean Classic List — Only essential account options (no duplicate Bag/Wishlist) */}
+                            <div className="space-y-0.5">
+                              {user?.role === 'superadmin' && (
+                                <Link to="/superadmin" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-primary hover:bg-cream rounded-lg">
+                                  <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                                  <span>SuperAdmin Portal</span>
+                                </Link>
+                              )}
+                              {['admin', 'superadmin'].includes(user?.role) && (
+                                <Link to="/admin-portal" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-primary hover:bg-cream rounded-lg">
+                                  <Store className="w-4 h-4 text-gold-dark shrink-0" />
+                                  <span>Admin Portal</span>
+                                </Link>
+                              )}
+                              {user?.role === 'client' && (
+                                <Link to="/client" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-primary hover:bg-cream rounded-lg">
+                                  <Store className="w-4 h-4 text-gold-dark shrink-0" />
+                                  <span>Store Dashboard</span>
+                                </Link>
+                              )}
+                              <Link to={isAuthenticated ? '/profile' : '/login'} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-brandText hover:bg-cream rounded-lg">
+                                <User className="w-4 h-4 text-gold-dark shrink-0" />
+                                <span>My Account</span>
+                              </Link>
+                              <Link to={isAuthenticated ? '/profile?tab=orders' : '/login'} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-brandText hover:bg-cream rounded-lg">
+                                <Package className="w-4 h-4 text-gold-dark shrink-0" />
+                                <span>My Orders</span>
+                              </Link>
+                              <Link to={isAuthenticated ? '/profile?tab=looks' : '/login'} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-brandText hover:bg-cream rounded-lg">
+                                <Shirt className="w-4 h-4 text-gold-dark shrink-0" />
+                                <span>My Looks</span>
+                              </Link>
+                              <Link to={isAuthenticated ? '/profile?tab=credits' : '/login'} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-brandText hover:bg-cream rounded-lg">
+                                <Coins className="w-4 h-4 text-gold-dark shrink-0" />
+                                <span>Credits</span>
+                              </Link>
+                              <Link to={isAuthenticated ? '/profile?tab=addresses' : '/login'} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-brandText hover:bg-cream rounded-lg">
+                                <MapPin className="w-4 h-4 text-gold-dark shrink-0" />
+                                <span>Addresses</span>
+                              </Link>
+                            </div>
+
+                            {isAuthenticated && (
+                              <div className="pt-2 border-t border-stone-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    logout();
+                                    setUserMenuOpen(false);
+                                  }}
+                                  className="w-full py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1.5"
+                                >
+                                  <LogOut className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>Logout</span>
+                                </button>
+                              </div>
+                            )}
+                          </motion.div>
+                        </div>
+                      )}
+                    </AnimatePresence>,
+                    document.body
+                  )}
             </div>
 
             {/* Wishlist Link (Hidden on mobile/tablet because MobileBottomNav already has it) */}
@@ -612,12 +739,22 @@ const Navbar = () => {
                 <div className="space-y-2">
                   {user?.role === 'admin' && (
                     <Link
-                      to="/admin"
+                      to="/admin-portal"
                       onClick={() => setMobileMenuOpen(false)}
                       className="block px-3 py-2 text-xs font-bold text-white bg-primary rounded-md flex items-center gap-2"
                     >
                       <ShieldCheck className="w-4 h-4 text-white" />
                       Admin Control Panel
+                    </Link>
+                  )}
+                  {user?.role === 'client' && (
+                    <Link
+                      to="/client"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block px-3 py-2 text-xs font-bold text-white bg-primary rounded-md flex items-center gap-2"
+                    >
+                      <Store className="w-4 h-4 text-white" />
+                      Store Dashboard
                     </Link>
                   )}
                   <Link

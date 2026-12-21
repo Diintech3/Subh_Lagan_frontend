@@ -99,14 +99,14 @@ const AdminDashboard = () => {
           </div>
           <div className="flex items-center gap-2">
             <Link
-              to="/admin/products"
+              to="/client/products"
               className="inline-flex items-center gap-1.5 bg-primary hover:bg-secondary text-white font-bold px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider transition shadow-sm"
             >
               <Plus className="w-3.5 h-3.5 text-gold" />
               <span>Add Product</span>
             </Link>
             <Link
-              to="/admin/sales"
+              to="/client/sales"
               className="inline-flex items-center gap-1.5 bg-white hover:bg-stone-50 text-brandText px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border border-stone-200 transition"
             >
               <Package className="w-3.5 h-3.5 text-gold" />
@@ -204,7 +204,7 @@ const AdminDashboard = () => {
               Orders Status
             </h3>
             <Link
-              to="/admin/sales"
+              to="/client/sales"
               className="text-xs text-primary hover:text-gold flex items-center gap-1 font-bold"
             >
               View all <ArrowRight className="w-3 h-3" />
@@ -282,7 +282,7 @@ const AdminDashboard = () => {
               Recent Orders
             </h3>
             <Link
-              to="/admin/sales"
+              to="/client/sales"
               className="text-xs font-semibold text-primary hover:text-gold flex items-center gap-1"
             >
               All <ArrowRight className="w-3 h-3" />

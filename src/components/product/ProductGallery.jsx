@@ -23,17 +23,17 @@ const ProductGallery = ({ images = [], productName = 'Subh Lagan Saree' }) => {
   };
 
   return (
-    <div className="flex flex-col-reverse md:flex-row gap-4">
+    <div className="flex flex-col-reverse md:flex-row gap-2.5 md:gap-4">
       {/* Thumbnails */}
       {galleryImages.length > 1 && (
-        <div className="flex md:flex-col gap-3 overflow-x-auto md:overflow-y-auto max-h-[550px] pb-2 md:pb-0 scrollbar-none">
+        <div className="flex md:flex-col gap-2 md:gap-3 overflow-x-auto md:overflow-y-auto max-h-[550px] md:pb-0 no-scrollbar">
           {galleryImages.map((img, idx) => (
             <button
               key={idx}
               onClick={() => setActiveImage(idx)}
-              className={`relative flex-shrink-0 w-16 h-20 md:w-20 md:h-24 rounded-lg overflow-hidden border-2 transition ${
+              className={`relative flex-shrink-0 w-12 h-14 md:w-20 md:h-24 rounded-lg overflow-hidden border-2 transition cursor-pointer ${
                 activeImage === idx
-                  ? 'border-primary shadow-md'
+                  ? 'border-primary shadow-sm'
                   : 'border-stone-200 hover:border-gold opacity-80 hover:opacity-100'
               }`}
             >
@@ -49,7 +49,7 @@ const ProductGallery = ({ images = [], productName = 'Subh Lagan Saree' }) => {
 
       {/* Main Image with Zoom */}
       <div
-        className="relative flex-1 aspect-[3/4] bg-cream rounded-2xl overflow-hidden border border-stone-200 cursor-crosshair group shadow-sm"
+        className="relative flex-1 aspect-[4/5] sm:aspect-[3/4] max-h-[340px] sm:max-h-[480px] lg:max-h-none bg-cream rounded-xl sm:rounded-2xl overflow-hidden border border-gold/25 sm:border-stone-200 cursor-crosshair group shadow-sm"
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       >
@@ -58,6 +58,13 @@ const ProductGallery = ({ images = [], productName = 'Subh Lagan Saree' }) => {
           alt={productName}
           className="w-full h-full object-cover object-top"
         />
+
+        {/* Mobile photo counter badge */}
+        {galleryImages.length > 1 && (
+          <div className="md:hidden absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+            {activeImage + 1} / {galleryImages.length}
+          </div>
+        )}
 
         {/* Hover Zoom Magnifier Overlay */}
         <div

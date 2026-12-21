@@ -46,12 +46,45 @@ const modelDrapes = [
 ];
 
 export const TryOnProvider = ({ children }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  // 'closed' | 'product' | 'tryon'
+  const [panelMode, setPanelMode] = useState('closed');
+  const isOpen = panelMode !== 'closed';
+  const setIsOpen = (next) => {
+    const resolved = typeof next === 'function' ? next(isOpen) : next;
+    setPanelMode(resolved ? 'tryon' : 'closed');
+  };
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [currentModel, setCurrentModel] = useState(sampleAvatars[0]); // Default to Arjun Sharma as in Image 2, or Priya Sharma
   const [customUserPhoto, setCustomUserPhoto] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState('');
+
+  const formatProductForPanel = (product) => {
+    if (!product) return null;
+    const categoryName =
+      typeof product.category === 'object' ? product.category?.name : product.category;
+    const categoryId =
+      typeof product.category === 'object' ? product.category?._id : product.categoryId;
+    return {
+      _id: product._id || product.id,
+      name: product.name || product.lookTitle,
+      fabric: product.fabric || categoryName || 'Pure Silk',
+      categoryName: categoryName || product.categoryName || '',
+      categoryId: categoryId || '',
+      price: product.discountPrice || product.price || 19999,
+      originalPrice: product.discountPrice
+        ? product.price
+        : product.originalPrice || Math.round((product.price || 19999) * 1.25),
+      image:
+        (product.images && product.images[0]) ||
+        product.image ||
+        product.cropImage ||
+        'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=400&q=80',
+      drapedPreview: product.drapedPreview || product.modelImage || getDrapedImage(product),
+      slug: product.slug || product.sareeSlug || '',
+    };
+  };
 
   // Helper to resolve the best drape image
   const getDrapedImage = (product) => {
@@ -89,23 +122,21 @@ export const TryOnProvider = ({ children }) => {
     }, 1400);
   };
 
+  // Open Left Docked Panel in Product View (or swap dress if Try-On is already active)
+  const openProductPanel = (product) => {
+    const formatted = formatProductForPanel(product);
+    if (!formatted) return;
+    setSelectedProduct(formatted);
+    setPanelMode((prev) => (prev === 'tryon' ? 'tryon' : 'product'));
+  };
+
   // Try on a product from any ProductCard or detail page
   const tryOnProduct = (product) => {
-    if (!product) return;
-    
-    const formattedProduct = {
-      _id: product._id,
-      name: product.name,
-      fabric: product.fabric || (typeof product.category === 'object' ? product.category?.name : product.category) || 'Pure Silk',
-      price: product.discountPrice || product.price,
-      originalPrice: product.discountPrice ? product.price : (product.originalPrice || Math.round(product.price * 1.25)),
-      image: (product.images && product.images[0]) || product.image || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=400&q=80',
-      drapedPreview: getDrapedImage(product),
-      slug: product.slug,
-    };
+    const formattedProduct = formatProductForPanel(product);
+    if (!formattedProduct) return;
 
     setSelectedProduct(formattedProduct);
-    setIsOpen(true);
+    setPanelMode('tryon');
     triggerAiDraping(formattedProduct.name);
   };
 
@@ -126,9 +157,14 @@ export const TryOnProvider = ({ children }) => {
       value={{
         isOpen,
         setIsOpen,
-        openTryOn: () => setIsOpen(true),
-        closeTryOn: () => setIsOpen(false),
-        toggleTryOn: () => setIsOpen((prev) => !prev),
+        panelMode,
+        setPanelMode,
+        openProductPanel,
+        switchToTryOn: () => setPanelMode('tryon'),
+        switchToProduct: () => setPanelMode('product'),
+        openTryOn: () => setPanelMode('tryon'),
+        closeTryOn: () => setPanelMode('closed'),
+        toggleTryOn: () => setPanelMode((prev) => (prev === 'closed' ? 'tryon' : 'closed')),
         selectedProduct,
         setSelectedProduct,
         tryOnProduct,

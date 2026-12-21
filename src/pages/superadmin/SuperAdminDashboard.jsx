@@ -737,12 +737,13 @@ const SuperAdminDashboard = () => {
     navigate('/login');
   };
 
-  const handleDirectLogin = async (client) => {
+  const handleDirectLogin = async (targetUser) => {
     try {
-      setDirectLoginId(client._id);
-      const res = await impersonateAsClient(client._id);
+      setDirectLoginId(targetUser._id);
+      const res = await impersonateAsClient(targetUser._id);
       if (res?.success) {
-        navigate('/admin');
+        const dest = res.targetPath || (targetUser.role === 'admin' ? '/admin-portal' : '/client');
+        window.open(dest, '_blank', 'noopener,noreferrer');
       }
     } catch (err) {
       toast.error(err.message || 'Direct login failed');
@@ -1278,6 +1279,14 @@ const SuperAdminDashboard = () => {
                             {adm.accountStatus}
                           </button>
                           <button
+                            onClick={() => handleDirectLogin(adm)}
+                            disabled={directLoginId === adm._id || adm.accountStatus === 'suspended'}
+                            className="p-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition disabled:opacity-40"
+                            title="Direct Login to Admin Portal (New Tab)"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </button>
+                          <button
                             onClick={() => handleOpenEditAdmin(adm)}
                             className="p-1.5 rounded-lg hover:bg-white text-stone-600 hover:text-primary transition"
                             title="Edit Admin"
@@ -1541,6 +1550,19 @@ const SuperAdminDashboard = () => {
                             })}
                           </td>
                           <td className="py-3.5 px-4 text-right space-x-1">
+                            <button
+                              onClick={() => handleDirectLogin(adm)}
+                              disabled={directLoginId === adm._id || adm.accountStatus === 'suspended'}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-bold transition disabled:opacity-40"
+                              title="Direct Login to Admin Portal (New Tab)"
+                            >
+                              {directLoginId === adm._id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              )}
+                              <span>Direct Login</span>
+                            </button>
                             <button
                               onClick={() => handleOpenEditAdmin(adm)}
                               className="p-2 rounded-xl text-stone-600 hover:text-purple-700 hover:bg-purple-50 transition"

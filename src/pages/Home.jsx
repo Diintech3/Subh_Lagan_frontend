@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { productApi, categoryApi } from '../services/api.js';
 
 import HeroBanner from '../components/home/HeroBanner.jsx';
+import YourDressesSection from '../components/home/YourDressesSection.jsx';
 import VirtualTryOn from '../components/home/VirtualTryOn.jsx';
 import CategoryGrid from '../components/home/CategoryGrid.jsx';
 import SpecialOfferBanner from '../components/home/SpecialOfferBanner.jsx';
@@ -11,36 +13,92 @@ import TestimonialSlider from '../components/home/TestimonialSlider.jsx';
 import AboutBrandSection from '../components/home/AboutBrandSection.jsx';
 import InstagramGallery from '../components/home/InstagramGallery.jsx';
 import NewsletterSection from '../components/home/NewsletterSection.jsx';
-import { Sparkles, ArrowRight, HeartHandshake, Award, Store, ShieldCheck } from 'lucide-react';
+import ProductCard from '../components/product/ProductCard.jsx';
+import { ArrowRight, Sparkles, Award, ShieldCheck, Store } from 'lucide-react';
 import { getFallbackSareesForStore } from '../data/fallbackProducts.js';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPrice } from '../utils/formatters.js';
+import { useTryOn } from '../context/TryOnContext.jsx';
 
-// Unified Luxury Showcase Card (Matches Featured Brands reference)
-const ShowcaseCard = ({ link, image, title, subtitle, exploreText = 'Explore Saree' }) => (
+// Reusable Luxury Section Header with Eyebrow & Gold Underline
+const SectionHeader = ({ eyebrow, title, viewAllLink }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 16 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, amount: 0.3 }}
+    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+    className="flex items-end justify-between gap-3 mb-6 sm:mb-7"
+  >
+    <div className="min-w-0">
+      {eyebrow && (
+        <span className="text-gold-dark text-[10px] sm:text-[11px] uppercase tracking-[0.22em] font-bold block">
+          {eyebrow}
+        </span>
+      )}
+      <h2 className="font-serif text-xl sm:text-3xl font-bold text-primary mt-0.5 leading-tight">
+        {title}
+      </h2>
+      <div className="w-12 h-0.5 bg-gold mt-1.5"></div>
+    </div>
+    {viewAllLink && (
+      <Link
+        to={viewAllLink}
+        className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition shrink-0 pb-0.5"
+      >
+        <span>View All</span>
+        <ArrowRight className="w-3.5 h-3.5" />
+      </Link>
+    )}
+  </motion.div>
+);
+
+// Smooth Scroll-Reveal Card Wrapper
+const RevealItem = ({ children, index = 0 }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 24 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, amount: 0.12 }}
+    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: Math.min(index * 0.08, 0.28) }}
+    className="min-w-0 flex flex-col"
+  >
+    {children}
+  </motion.div>
+);
+
+// Product Card Loading Skeleton
+const ProductSkeleton = () => (
+  <div className="bg-white rounded-xl overflow-hidden border border-stone-200/70 p-2.5 sm:p-3 space-y-2.5 animate-pulse">
+    <div className="aspect-[3/4] bg-stone-200/80 rounded-lg"></div>
+    <div className="h-3 bg-stone-200/80 rounded w-1/3"></div>
+    <div className="h-4 bg-stone-200/80 rounded w-4/5"></div>
+    <div className="h-8 bg-stone-200/80 rounded w-full"></div>
+  </div>
+);
+
+// Unified Luxury Editorial Showcase Card (For Occasions, Brands, Fabrics)
+const ShowcaseCard = ({ link, image, title, subtitle, exploreText = 'Explore' }) => (
   <Link
     to={link}
-    className="group relative h-80 sm:h-96 rounded-2xl overflow-hidden shadow-sm border border-gold/30 hover:border-gold hover:shadow-luxury transition-all duration-500 flex items-end p-5 bg-stone-900"
+    className="group relative h-56 xs:h-64 sm:h-80 lg:h-96 rounded-2xl overflow-hidden shadow-sm border border-gold/30 hover:border-gold hover:shadow-luxury transition-all duration-500 flex items-end p-3.5 sm:p-5 bg-stone-900"
   >
     <img
       src={image}
       alt={title}
-      className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-108 transition-transform duration-700"
+      className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700"
       loading="lazy"
     />
-    <div className="absolute inset-0 bg-gradient-to-t from-[#1A030A] via-[#1A030A]/40 to-black/30"></div>
+    <div className="absolute inset-0 bg-gradient-to-t from-[#1A030A]/90 via-[#1A030A]/35 to-black/15"></div>
 
     <div className="relative z-10 text-white w-full">
-      <h3 className="font-serif text-lg sm:text-xl font-bold text-white drop-shadow-md group-hover:text-gold-light transition line-clamp-1">
+      <h3 className="font-serif text-sm sm:text-lg lg:text-xl font-bold text-white drop-shadow-md group-hover:text-gold-light transition line-clamp-1">
         {title}
       </h3>
       {subtitle && (
-        <p className="text-xs text-white/80 font-medium mt-1 line-clamp-1">
+        <p className="text-[11px] sm:text-xs text-white/85 font-medium mt-0.5 sm:mt-1 line-clamp-1">
           {subtitle}
         </p>
       )}
-      <span className="inline-flex items-center text-xs text-gold font-bold mt-2.5 group-hover:translate-x-1 transition-transform">
-        {exploreText} <ArrowRight className="w-3.5 h-3.5 ml-1" />
+      <span className="inline-flex items-center text-[11px] sm:text-xs text-gold-light font-bold mt-1.5 sm:mt-2.5 group-hover:translate-x-1 transition-transform">
+        {exploreText} <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 ml-1" />
       </span>
     </div>
   </Link>
@@ -48,8 +106,12 @@ const ShowcaseCard = ({ link, image, title, subtitle, exploreText = 'Explore Sar
 
 const Home = () => {
   const { store, isBoutiqueStore } = useStore();
+  const { isOpen: isSplitOpen } = useTryOn();
   const currentStoreSlug = store?.slug || 'subh-lagan';
   const initialFallback = getFallbackSareesForStore(currentStoreSlug);
+  const productGridCols = isSplitOpen
+    ? 'grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4'
+    : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5';
 
   const [categories, setCategories] = useState([]);
   const [bestSellers, setBestSellers] = useState(initialFallback.slice(0, 4));
@@ -57,9 +119,6 @@ const Home = () => {
   const [bridalCollection, setBridalCollection] = useState(initialFallback.filter(p => p.isBridal).slice(0, 4));
   const [silkCollection, setSilkCollection] = useState(initialFallback.slice(0, 4));
   const [trending, setTrending] = useState(initialFallback.slice(2, 6).length ? initialFallback.slice(2, 6) : initialFallback.slice(0, 4));
-  const [occasionProducts, setOccasionProducts] = useState([]);
-  const [brandProducts, setBrandProducts] = useState([]);
-  const [fabricProducts, setFabricProducts] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Dynamic Showcases configured from Client Dashboard / Products
@@ -96,13 +155,12 @@ const Home = () => {
 
   const dynamicOccasions = defaultOccasions.map((def, idx) => {
     const custom = store?.homeBanners?.shopByOccasion?.[idx];
-    const prodMatch = occasionProducts[idx];
     return {
       ...def,
-      title: custom?.title || prodMatch?.name || def.title,
-      subtitle: custom?.subtitle || (prodMatch?.fabric ? `${prodMatch.fabric} Couture` : def.subtitle),
-      image: prodMatch?.images?.[0] || custom?.image || custom?.imageUrl || def.image,
-      link: prodMatch ? `/product/${prodMatch.slug}` : custom?.link || def.link,
+      title: custom?.title || custom?.name || def.title,
+      subtitle: custom?.subtitle || def.subtitle,
+      image: custom?.image || custom?.imageUrl || def.image,
+      link: custom?.link || def.link,
     };
   });
 
@@ -143,14 +201,13 @@ const Home = () => {
 
   const dynamicBrands = defaultBrands.map((def, idx) => {
     const custom = store?.homeBanners?.featuredBrands?.[idx];
-    const prodMatch = brandProducts[idx];
     return {
       ...def,
-      name: custom?.name || prodMatch?.name || def.name,
+      name: custom?.title || custom?.name || def.name,
       subtitle: custom?.subtitle || def.subtitle,
       badge: custom?.badge || def.badge,
-      image: prodMatch?.images?.[0] || custom?.image || custom?.imageUrl || def.image,
-      link: prodMatch ? `/product/${prodMatch.slug}` : custom?.link || def.link,
+      image: custom?.image || custom?.imageUrl || def.image,
+      link: custom?.link || def.link,
     };
   });
 
@@ -187,14 +244,13 @@ const Home = () => {
 
   const dynamicFabrics = defaultFabrics.map((def, idx) => {
     const custom = store?.homeBanners?.shopByFabric?.[idx];
-    const prodMatch = fabricProducts[idx];
     return {
       ...def,
-      name: custom?.name || prodMatch?.name || def.name,
-      desc: custom?.desc || def.desc,
+      name: custom?.title || custom?.name || def.name,
+      desc: custom?.subtitle || custom?.desc || def.desc,
       badge: custom?.badge || def.badge,
-      image: prodMatch?.images?.[0] || custom?.image || custom?.imageUrl || def.image,
-      link: prodMatch ? `/product/${prodMatch.slug}` : custom?.link || def.link,
+      image: custom?.image || custom?.imageUrl || def.image,
+      link: custom?.link || def.link,
     };
   });
 
@@ -219,32 +275,20 @@ const Home = () => {
           catRes,
           allRes,
           bestRes,
-          bestCatRes,
           newRes,
-          newCatRes,
           bridalRes,
           bridalCatRes,
           silkRes,
           trendRes,
-          trendCatRes,
-          occasionRes,
-          brandRes,
-          fabricRes,
         ] = await Promise.all([
           categoryApi.getCategories().catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, limit: 12 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, isBestSeller: 'true', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'best-sellers', limit: 4 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, isNewArrival: 'true', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'new-arrival', limit: 4 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, isBridal: 'true', limit: 4 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, category: 'bridal-couture', limit: 4 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, category: 'pure-silk', limit: 4 }).catch(() => ({ success: false })),
           productApi.getProducts({ store: activeSlug, sort: 'rating', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'trending', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'shop-by-occasion', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'featured-brands', limit: 4 }).catch(() => ({ success: false })),
-          productApi.getProducts({ store: activeSlug, category: 'shop-by-fabric', limit: 4 }).catch(() => ({ success: false })),
         ]);
 
         const fallback = getFallbackSareesForStore(activeSlug);
@@ -253,7 +297,7 @@ const Home = () => {
           ? allRes.products
           : fallback;
 
-        // Enrich categories with live uploaded product images from database
+        // Keep each Category's uploaded cover image; fallback to matching product photo only if blank
         if (catRes.success && Array.isArray(catRes.categories)) {
           const enriched = catRes.categories.map((cat) => {
             const prodMatch = allProds.find((p) => {
@@ -262,14 +306,14 @@ const Home = () => {
             });
             return {
               ...cat,
-              image: prodMatch?.images?.[0] || cat.image,
+              image: cat.image || prodMatch?.images?.[0],
             };
           });
           setCategories(enriched);
         }
 
-        // Helper to combine products tagged by category or boolean flag
-        const combine = (catList, flagList, fallbackSlice) => {
+        // Helper to combine products cleanly without duplicates
+        const combine = (primaryList, secondaryList, fallbackSlice) => {
           const list = [];
           const seen = new Set();
           const add = (p) => {
@@ -278,28 +322,17 @@ const Home = () => {
               list.push(p);
             }
           };
-          (catList?.products || []).forEach(add);
-          (flagList?.products || []).forEach(add);
+          (primaryList?.products || []).forEach(add);
+          (secondaryList?.products || []).forEach(add);
           return list.length > 0 ? list.slice(0, 4) : fallbackSlice;
         };
 
-        // Dynamically ensure each home shelf displays sarees from database (with fallback)
-        setBestSellers(combine(bestCatRes, bestRes, allProds.slice(0, 4)));
-        setNewArrivals(combine(newCatRes, newRes, allProds.slice(4, 8).length ? allProds.slice(4, 8) : allProds.slice(0, 4)));
-        setBridalCollection(combine(bridalCatRes, bridalRes, allProds.filter(p => p.isBridal || p.price > 12000).slice(0, 4)));
+        // Populate shelves strictly from real flags and active categories
+        setBestSellers(combine(bestRes, null, allProds.slice(0, 4)));
+        setNewArrivals(combine(newRes, null, allProds.slice(4, 8).length ? allProds.slice(4, 8) : allProds.slice(0, 4)));
+        setBridalCollection(combine(bridalRes, bridalCatRes, allProds.filter(p => p.isBridal || p.price > 12000).slice(0, 4)));
         setSilkCollection(silkRes.success && silkRes.products?.length > 0 ? silkRes.products : (allProds.filter(p => p.fabric?.toLowerCase().includes('silk')).slice(0, 4)));
-        setTrending(combine(trendCatRes, trendRes, allProds.slice(2, 6).length ? allProds.slice(2, 6) : allProds.slice(0, 4)));
-
-        // Live Showcase sections (Shop by Occasion, Featured Brands, Shop by Fabric)
-        if (occasionRes.success && occasionRes.products?.length > 0) {
-          setOccasionProducts(occasionRes.products);
-        }
-        if (brandRes.success && brandRes.products?.length > 0) {
-          setBrandProducts(brandRes.products);
-        }
-        if (fabricRes.success && fabricRes.products?.length > 0) {
-          setFabricProducts(fabricRes.products);
-        }
+        setTrending(combine(trendRes, null, allProds.slice(2, 6).length ? allProds.slice(2, 6) : allProds.slice(0, 4)));
       } catch (error) {
         console.error('Error fetching home data:', error);
       } finally {
@@ -315,213 +348,156 @@ const Home = () => {
       {/* 1. Hero Carousel */}
       <HeroBanner />
 
+      {/* 1.5. Your Dresses (Auto-hidden if logged out or no saved try-on looks) */}
+      <YourDressesSection />
+
       {/* 2. AI Virtual Saree Trial Room (Try-On Mirror) */}
       <VirtualTryOn />
 
-      {/* 2. Shop By 12 Saree Categories (Visual Circular Grid) */}
+      {/* 2. Shop By Saree Categories (Auto-Scrolling Right-to-Left Marquee) */}
       <CategoryGrid categories={categories} />
 
-      {/* 3. Shop By Occasion */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              Shop By Occasion
-            </h2>
-            <Link
-              to={getStoreLink('/shop')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+      {/* 3. New Arrivals (FIRST — Real E-Commerce Product Cards with Smooth Reveal) */}
+      <section className="py-9 sm:py-12 bg-[#FAF7F2] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Fresh From The Loom"
+            title="New Arrivals"
+            viewAllLink={getStoreLink('/shop?isNewArrival=true')}
+          />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {dynamicOccasions.map((occ, idx) => (
-              <ShowcaseCard
-                key={idx}
-                link={getStoreLink(occ.link)}
-                image={occ.image}
-                title={occ.title}
-                subtitle={occ.subtitle}
-                exploreText="Explore Occasion"
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Best Selling Sarees */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              Best Sellers
-            </h2>
-            <Link
-              to={getStoreLink('/shop?isBestSeller=true')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className={`grid ${productGridCols}`}>
             {loading ? (
-              [...Array(4)].map((_, i) => (
-                <div key={i} className="h-80 sm:h-96 rounded-2xl bg-stone-200/70 animate-pulse border border-stone-200" />
-              ))
-            ) : (
-              bestSellers.slice(0, 4).map((p, idx) => (
-                <ShowcaseCard
-                  key={p._id || idx}
-                  link={getStoreLink(`/product/${p.slug}`)}
-                  image={p.images?.[0] || p.image}
-                  title={p.name}
-                  subtitle={p.fabric ? `${p.fabric} • ${formatPrice(p.discountPrice || p.price)}` : formatPrice(p.discountPrice || p.price)}
-                  exploreText="Explore Saree"
-                />
-              ))
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Special Festive Offers Banner */}
-      <SpecialOfferBanner />
-
-      {/* 6. Featured Brands */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              Featured Brands
-            </h2>
-            <Link
-              to={getStoreLink('/shop')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {dynamicBrands.map((b, idx) => (
-              <ShowcaseCard
-                key={idx}
-                link={getStoreLink(b.link)}
-                image={b.image}
-                title={b.name}
-                subtitle={b.subtitle}
-                exploreText="Explore Brand"
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. New Arrivals */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              New Arrivals
-            </h2>
-            <Link
-              to={getStoreLink('/shop?isNewArrival=true')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {loading ? (
-              [...Array(4)].map((_, i) => (
-                <div key={i} className="h-80 sm:h-96 rounded-2xl bg-stone-200/70 animate-pulse border border-stone-200" />
-              ))
+              [...Array(4)].map((_, i) => <ProductSkeleton key={i} />)
             ) : (
               newArrivals.slice(0, 4).map((p, idx) => (
-                <ShowcaseCard
-                  key={p._id || idx}
-                  link={getStoreLink(`/product/${p.slug}`)}
-                  image={p.images?.[0] || p.image}
-                  title={p.name}
-                  subtitle={p.fabric ? `${p.fabric} • ${formatPrice(p.discountPrice || p.price)}` : formatPrice(p.discountPrice || p.price)}
-                  exploreText="Explore Saree"
-                />
+                <RevealItem key={p._id || idx} index={idx}>
+                  <ProductCard product={p} />
+                </RevealItem>
               ))
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Shop By Occasion (Placed Right Below New Arrivals) */}
+      <section className="py-9 sm:py-12 bg-[#FFFDF9] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Curated For Every Moment"
+            title="Shop By Occasion"
+            viewAllLink={getStoreLink('/shop')}
+          />
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {dynamicOccasions.map((occ, idx) => (
+              <RevealItem key={idx} index={idx}>
+                <ShowcaseCard
+                  link={getStoreLink(occ.link)}
+                  image={occ.image}
+                  title={occ.title}
+                  subtitle={occ.subtitle}
+                  exploreText="Explore Occasion"
+                />
+              </RevealItem>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Best Sellers (Real E-Commerce Product Cards with Smooth Reveal) */}
+      <section className="py-9 sm:py-12 bg-[#FAF7F2] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Most Loved Weaves"
+            title="Best Sellers"
+            viewAllLink={getStoreLink('/shop?isBestSeller=true')}
+          />
+
+          <div className={`grid ${productGridCols}`}>
+            {loading ? (
+              [...Array(4)].map((_, i) => <ProductSkeleton key={i} />)
+            ) : (
+              bestSellers.slice(0, 4).map((p, idx) => (
+                <RevealItem key={p._id || idx} index={idx}>
+                  <ProductCard product={p} />
+                </RevealItem>
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Special Festive Offers Banner */}
+      <SpecialOfferBanner />
+
+      {/* 7. Featured Brands */}
+      <section className="py-9 sm:py-12 bg-[#FFFDF9] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Artisan Houses"
+            title="Featured Brands"
+            viewAllLink={getStoreLink('/shop')}
+          />
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {dynamicBrands.map((b, idx) => (
+              <RevealItem key={idx} index={idx}>
+                <ShowcaseCard
+                  link={getStoreLink(b.link)}
+                  image={b.image}
+                  title={b.name}
+                  subtitle={b.subtitle}
+                  exploreText="Explore Brand"
+                />
+              </RevealItem>
+            ))}
           </div>
         </div>
       </section>
 
       {/* 8. Shop By Fabric */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              Shop By Fabric
-            </h2>
-            <Link
-              to={getStoreLink('/shop')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+      <section className="py-9 sm:py-12 bg-[#FAF7F2] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Signature Textures"
+            title="Shop By Fabric"
+            viewAllLink={getStoreLink('/shop')}
+          />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {dynamicFabrics.map((f, idx) => (
-              <ShowcaseCard
-                key={idx}
-                link={getStoreLink(f.link)}
-                image={f.image}
-                title={f.name}
-                subtitle={f.desc}
-                exploreText="Explore Fabric"
-              />
+              <RevealItem key={idx} index={idx}>
+                <ShowcaseCard
+                  link={getStoreLink(f.link)}
+                  image={f.image}
+                  title={f.name}
+                  subtitle={f.desc}
+                  exploreText="Explore Fabric"
+                />
+              </RevealItem>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 9. Trending Masterpieces */}
-      <section className="py-12 bg-[#FAF7F2] border-t border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-              Trending
-            </h2>
-            <Link
-              to={getStoreLink('/shop?sort=rating')}
-              className="inline-flex items-center space-x-1 text-xs font-bold uppercase tracking-wider text-primary hover:text-gold-dark transition"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+      {/* 9. Trending Masterpieces (Real E-Commerce Product Cards with Smooth Reveal) */}
+      <section className="py-9 sm:py-12 bg-[#FFFDF9] border-t border-gold/20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <SectionHeader
+            eyebrow="Top Rated Picks"
+            title="Trending"
+            viewAllLink={getStoreLink('/shop?sort=rating')}
+          />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className={`grid ${productGridCols}`}>
             {loading ? (
-              [...Array(4)].map((_, i) => (
-                <div key={i} className="h-80 sm:h-96 rounded-2xl bg-stone-200/70 animate-pulse border border-stone-200" />
-              ))
+              [...Array(4)].map((_, i) => <ProductSkeleton key={i} />)
             ) : (
               trending.slice(0, 4).map((p, idx) => (
-                <ShowcaseCard
-                  key={p._id || idx}
-                  link={getStoreLink(`/product/${p.slug}`)}
-                  image={p.images?.[0] || p.image}
-                  title={p.name}
-                  subtitle={p.fabric ? `${p.fabric} • ${formatPrice(p.discountPrice || p.price)}` : formatPrice(p.discountPrice || p.price)}
-                  exploreText="Explore Saree"
-                />
+                <RevealItem key={p._id || idx} index={idx}>
+                  <ProductCard product={p} />
+                </RevealItem>
               ))
             )}
           </div>

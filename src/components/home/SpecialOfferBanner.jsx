@@ -9,20 +9,21 @@ const SpecialOfferBanner = () => {
     ? `${(store.name || '').replace(/[^a-zA-Z]/g, '').slice(0, 8).toUpperCase()}30`
     : 'SUBHLAGAN30');
   const promoDiscount = store?.promoDiscount || (isJewelleryStore ? 'Flat 20% Off Making' : isHairStore ? 'Flat 25% Off Hair' : 'Flat 30% Off Bridal');
-  const offerSubtitle = isJewelleryStore
-    ? 'Authentic 22K hallmarked gold & diamond solitaires.'
-    : isHairStore
-    ? '100% Virgin Remy extensions & salon grade formulas.'
-    : 'Handcrafted wedding & festive silks.';
+  const offerSubtitle =
+    store?.homeBanners?.specialOfferSubtitle ||
+    (isJewelleryStore
+      ? 'Authentic 22K hallmarked gold & diamond solitaires.'
+      : isHairStore
+      ? '100% Virgin Remy extensions & salon grade formulas.'
+      : 'Handcrafted wedding & festive silks.');
+  const offerLink = store?.homeBanners?.specialOfferLink || (isBoutiqueStore ? `/store/${store.slug}/shop` : '/shop');
   const offerImage = store?.heroBannerUrl || (isJewelleryStore
     ? 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&q=85'
     : isHairStore
     ? 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1200&q=85'
     : 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1200&q=85');
 
-  const shopLink = isBoutiqueStore
-    ? `/store/${store.slug}/shop`
-    : '/shop';
+  const shopLink = offerLink;
   return (
     <section className="py-4 bg-[#FAF7F2]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -66,7 +67,7 @@ const SpecialOfferBanner = () => {
               <img
                 src={offerImage}
                 alt="Special Offer"
-                className="w-full h-full object-cover object-[center_20%] hover:scale-105 transition-transform duration-700"
+                className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-primary via-primary/30 to-transparent"></div>
             </div>

@@ -134,9 +134,9 @@ const ProductFilters = ({
 
   return (
     <div
-      className={`space-y-5 ${
+      className={`space-y-4 ${
         isMobileDrawer
-          ? 'p-4'
+          ? 'p-4 bg-[#FFFDF9]'
           : 'bg-white p-4.5 rounded-2xl border border-stone-200/80 shadow-xs'
       }`}
     >
@@ -177,7 +177,7 @@ const ProductFilters = ({
         <h4 className="text-[11px] font-bold uppercase tracking-wider text-stone-400 mb-2">
           Category
         </h4>
-        <div className="space-y-1 max-h-44 overflow-y-auto pr-1 text-xs">
+        <div className="space-y-1 max-h-44 overflow-y-auto no-scrollbar text-xs">
           <button
             onClick={() => onFilterChange('category', '')}
             className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
@@ -238,7 +238,7 @@ const ProductFilters = ({
         <h4 className="text-[11px] font-bold uppercase tracking-wider text-stone-400 mb-2">
           Fabric
         </h4>
-        <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+        <div className="space-y-1 max-h-44 overflow-y-auto no-scrollbar">
           {fabricsList.map((fabric) => {
             const checked = selectedFilters.fabric?.split(',').includes(fabric);
             return (
@@ -250,7 +250,7 @@ const ProductFilters = ({
                   type="checkbox"
                   checked={checked || false}
                   onChange={() => handleFabricToggle(fabric)}
-                  className="rounded text-primary focus:ring-primary h-3.5 w-3.5 border-stone-300 cursor-pointer"
+                  className="rounded accent-[#681B2C] focus:ring-primary h-3.5 w-3.5 border-stone-300 cursor-pointer"
                 />
                 <span className="truncate">{fabric}</span>
               </label>
