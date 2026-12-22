@@ -3,7 +3,7 @@ import React from 'react';
 const T2MandalaDivider = ({ compact = false }) => (
   <div
     className={`w-full flex items-center justify-center ${
-      compact ? 'py-8' : 'py-12 sm:py-16'
+      compact ? 'py-3 sm:py-5' : 'py-8 sm:py-12'
     } bg-white select-none`}
     aria-hidden="true"
   >

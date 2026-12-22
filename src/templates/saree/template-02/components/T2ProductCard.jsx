@@ -62,63 +62,59 @@ const T2ProductCard = ({ product }) => {
       onClick={handleCardClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group relative block aspect-[6/7] w-full overflow-hidden bg-[#ECE6DC]"
+      className="group flex flex-col w-full bg-white"
     >
-      {/* Primary / Alternate Hover Image */}
-      <img
-        src={hovered ? secondaryImage : primaryImage}
-        alt={product.name}
-        loading="lazy"
-        className={`w-full h-full object-cover object-[50%_10%] mix-blend-multiply transition-transform duration-700 ease-out ${
-          hovered && !hasAlternate ? 'scale-105' : 'scale-100'
-        }`}
-      />
-
-      {/* Subtle Bottom Scrim for Legible White Metadata */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(to top, rgba(15, 13, 12, 0.58) 0%, rgba(15, 13, 12, 0.12) 32%, rgba(15, 13, 12, 0) 55%)',
-        }}
-      />
-
-      {/* Top-Right Outline Wishlist Heart (subtle backing stays visible on bright/white images) */}
-      <button
-        type="button"
-        onClick={handleWishlist}
-        aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-        className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/25 hover:bg-black/45 backdrop-blur-[2px] flex items-center justify-center text-white transition-all active:scale-90 cursor-pointer"
-      >
-        <Heart
-          className={`w-[16px] h-[16px] stroke-[1.6] transition-colors ${
-            inWishlist ? 'fill-white text-white' : 'text-white'
+      {/* Tall Editorial Portrait Photo — 2:3 on mobile (matches Twamev so full dress shows cleanly) */}
+      <div className="relative aspect-[2/3] sm:aspect-[3/4] w-full overflow-hidden bg-[#ECE6DC]">
+        <img
+          src={hovered ? secondaryImage : primaryImage}
+          alt={product.name}
+          loading="lazy"
+          className={`w-full h-full object-cover object-top mix-blend-multiply transition-transform duration-700 ease-out ${
+            hovered && !hasAlternate ? 'scale-105' : 'scale-100'
           }`}
         />
-      </button>
 
-      {/* Bottom-Left Inside-Image Uppercase Title + Price (reserved right gutter avoids Try It On overlap) */}
-      <div className="absolute left-2.5 right-10 xs:right-[92px] sm:left-4 sm:right-[108px] bottom-3 sm:bottom-4 z-10 text-white">
-        <p className="text-[10.5px] sm:text-[11.5px] uppercase tracking-[0.07em] font-medium leading-snug line-clamp-1 drop-shadow-sm">
-          {product.name}
-        </p>
-        <p className="text-[11.5px] sm:text-[12.5px] font-medium tracking-[0.04em] mt-0.5 drop-shadow-sm">
-          {formatPrice(displayPrice)}
-        </p>
-      </div>
-
-      {/* Exact Default Try It On Trigger Pill (Saree stores only) */}
-      {isSareeStore && (
+        {/* Top-Right Outline Wishlist Heart */}
         <button
           type="button"
-          onClick={handleTryOn}
-          title="Try this saree virtually"
-          className="absolute right-2.5 bottom-3 sm:right-3.5 sm:bottom-3.5 z-10 inline-flex items-center gap-1 px-2.5 py-1 bg-[#18181b]/90 hover:bg-[#18181b] text-white border border-[#D97706] rounded-full text-[9px] font-bold uppercase tracking-wider shadow-md transition active:scale-95 cursor-pointer"
+          onClick={handleWishlist}
+          aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 backdrop-blur-[2px] flex items-center justify-center text-white transition-all active:scale-90 cursor-pointer"
         >
-          <Shirt className="w-3 h-3 text-[#D97706] stroke-[2]" />
-          <span className="hidden xs:inline">Try It On</span>
+          <Heart
+            className={`w-[16px] h-[16px] stroke-[1.6] transition-colors ${
+              inWishlist ? 'fill-white text-white' : 'text-white'
+            }`}
+          />
         </button>
-      )}
+      </div>
+
+      {/* Clean White Metadata Row Below Image (zero scrim covering the dress) */}
+      <div className="px-2.5 sm:px-3.5 pt-2.5 pb-3 flex flex-col gap-1.5 flex-1">
+        <p className="text-[10.5px] sm:text-[11.5px] uppercase tracking-[0.06em] font-medium text-[#3C4355] leading-snug line-clamp-2 min-h-[2.6em]">
+          {product.name}
+        </p>
+
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <p className="text-[12px] sm:text-[13px] font-medium tracking-[0.03em] text-[#1B243B]">
+            {formatPrice(displayPrice)}
+          </p>
+
+          {/* Exact Default Try It On Trigger Pill (Saree stores only) */}
+          {isSareeStore && (
+            <button
+              type="button"
+              onClick={handleTryOn}
+              title="Try this saree virtually"
+              className="inline-flex items-center gap-1 px-2 py-1 bg-[#18181b] hover:bg-[#2a2a2f] text-white border border-[#D97706] rounded-full text-[8.5px] sm:text-[9px] font-bold uppercase tracking-wider transition active:scale-95 cursor-pointer shrink-0"
+            >
+              <Shirt className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#D97706] stroke-[2]" />
+              <span>Try On</span>
+            </button>
+          )}
+        </div>
+      </div>
     </Link>
   );
 };

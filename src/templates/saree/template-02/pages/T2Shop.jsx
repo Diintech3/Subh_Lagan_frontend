@@ -354,11 +354,17 @@ const T2Shop = () => {
         </div>
       </div>
 
-      {/* Edge-to-Edge Zero-Gutter 3-Column Editorial Product Wall */}
+      {/* Edge-to-Edge Editorial Portrait Product Wall (2-col tall cards on mobile, 3-col on desktop) */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-1 gap-y-4 sm:gap-x-1.5 sm:gap-y-5">
           {[...Array(9)].map((_, i) => (
-            <div key={i} className="aspect-[6/7] bg-[#F3EFE8] animate-pulse border border-white/50" />
+            <div key={i} className="space-y-2.5">
+              <div className="aspect-[2/3] sm:aspect-[3/4] bg-[#F3EFE8] animate-pulse" />
+              <div className="px-2.5 space-y-1.5">
+                <div className="h-3 w-4/5 bg-[#F3EFE8] animate-pulse" />
+                <div className="h-3 w-1/3 bg-[#F3EFE8] animate-pulse" />
+              </div>
+            </div>
           ))}
         </div>
       ) : products.length === 0 ? (
@@ -372,7 +378,7 @@ const T2Shop = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-1 gap-y-3 sm:gap-x-1.5 sm:gap-y-4 bg-white">
           {products.map((product) => (
             <T2ProductCard key={product._id || product.slug} product={product} />
           ))}

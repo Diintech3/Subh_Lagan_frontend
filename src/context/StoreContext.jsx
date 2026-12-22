@@ -1,7 +1,32 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://subh-lagan-saree-backend.onrender.com';
+const resolveApiBaseUrl = () => {
+  const fromBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/api\/?$/, '').trim();
+  const fromUrl = (import.meta.env.VITE_API_URL || '').trim();
+  const isProdHost =
+    typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1');
+
+  // Guard against accidental localhost env var leaking into production builds
+  if (isProdHost) {
+    if (fromBase && !fromBase.includes('localhost')) return fromBase;
+    if (fromUrl && !fromUrl.includes('localhost')) return fromUrl;
+    return 'https://subh-lagan-backend.onrender.com';
+  }
+  return fromUrl || fromBase || 'https://subh-lagan-saree-backend.onrender.com';
+};
+
+const API_BASE_URL = resolveApiBaseUrl().replace(/\/+$/, '');
+
+const FLAGSHIP_SLUGS = new Set([
+  'subh-lagan',
+  'subh-lagan-sarees',
+  'subh-lagan-sarees-flagship',
+  'default',
+]);
+const isFlagshipAlias = (slug = '') => FLAGSHIP_SLUGS.has(slug.toLowerCase().trim());
 
 // Utility to lighten or darken hex colors for dynamic button hover and dark variants
 const adjustColor = (hex = '#681B2C', percent = 0) => {
@@ -206,6 +231,11 @@ export const StoreProvider = ({ children }) => {
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.slug) return null;
       const initialSlug = detectSlugFromLocation(window.location.pathname, window.location.search);
+      const cachedAlias = (localStorage.getItem('sls_store_request_key') || '').toLowerCase().trim();
+
+      if (cachedAlias && cachedAlias === initialSlug.toLowerCase()) {
+        return parsed;
+      }
       if (initialSlug.startsWith('domain:')) {
         const host = initialSlug.replace('domain:', '').toLowerCase();
         if (parsed.customDomain && parsed.customDomain.toLowerCase().replace(/^www\./, '') === host) {
@@ -215,7 +245,7 @@ export const StoreProvider = ({ children }) => {
       }
       if (
         parsed.slug.toLowerCase() === initialSlug ||
-        (initialSlug === 'subh-lagan' && parsed.isDefault)
+        (isFlagshipAlias(initialSlug) && parsed.isDefault)
       ) {
         return parsed;
       }
@@ -225,11 +255,16 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
+  // Compute initial cached store once synchronously
+  const initialCachedRef = React.useRef(null);
+  if (initialCachedRef.current === null && typeof window !== 'undefined') {
+    initialCachedRef.current = readCachedStoreForLocation() || false;
+  }
+
   // Initialize store synchronously from cache when matching current URL (eliminates Template 01 -> 02 flash!)
   const [store, setStore] = useState(() => {
     if (typeof window !== 'undefined') {
-      const cached = readCachedStoreForLocation();
-      if (cached) return cached;
+      if (initialCachedRef.current) return initialCachedRef.current;
       const initialSlug = detectSlugFromLocation(window.location.pathname, window.location.search);
       if (initialSlug.startsWith('domain:')) {
         return DEFAULT_FLAGSHIP_STORE;
@@ -237,6 +272,17 @@ export const StoreProvider = ({ children }) => {
       return getStoreBySlug(initialSlug);
     }
     return DEFAULT_FLAGSHIP_STORE;
+  });
+
+  // Track whether the active template has been resolved from cache or backend
+  // (Prevents first-load mobile/incognito flash of Template 01 before API returns Template 02!)
+  const [isStoreResolved, setIsStoreResolved] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('previewTemplate') || sessionStorage.getItem('sls_preview_template')) {
+      return true;
+    }
+    return Boolean(initialCachedRef.current);
   });
 
   const [loadingStore, setLoadingStore] = useState(false);
@@ -312,16 +358,22 @@ export const StoreProvider = ({ children }) => {
       : getStoreBySlug(cleanSlug);
 
     if (localMatch) {
-      // Preserve live activeTemplateKey & homeBanners when staying on the same store (eliminates route-change flash!)
+      // Preserve live activeTemplateKey & homeBanners when staying on the same store (or flagship alias)
       setStore((prev) => {
-        if (prev && prev.slug === localMatch.slug) {
+        if (
+          prev &&
+          (prev.slug === localMatch.slug || (isFlagshipAlias(cleanSlug) && prev.isDefault))
+        ) {
           return prev;
         }
         try {
           const raw = localStorage.getItem('active_store_data');
           if (raw) {
             const cached = JSON.parse(raw);
-            if (cached && cached.slug === localMatch.slug) {
+            if (
+              cached &&
+              (cached.slug === localMatch.slug || (isFlagshipAlias(cleanSlug) && cached.isDefault))
+            ) {
               return cached;
             }
           }
@@ -336,20 +388,23 @@ export const StoreProvider = ({ children }) => {
       }
     }
 
-    // Fetch fresh details from backend
+    // Fetch fresh details from backend (with timeout guard so slow mobile networks never hang)
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
     try {
       setLoadingStore(true);
       const url = isDomainLookup
         ? `${API_BASE_URL}/api/stores/by-domain/${domainParam}`
         : `${API_BASE_URL}/api/stores/by-slug/${cleanSlug}`;
 
-      const res = await fetch(url);
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
       const data = await res.json();
       if (data.success && data.store) {
         setStore(data.store);
         if (typeof window !== 'undefined') {
           localStorage.setItem('active_store_slug', data.store.slug);
           localStorage.setItem('sls_store_slug', data.store.slug);
+          localStorage.setItem('sls_store_request_key', cleanSlug);
           localStorage.setItem('active_store_data', JSON.stringify(data.store));
         }
         return data.store;
@@ -357,7 +412,9 @@ export const StoreProvider = ({ children }) => {
     } catch (err) {
       console.warn('[StoreContext] Remote store fetch fallback:', err.message);
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       setLoadingStore(false);
+      setIsStoreResolved(true);
     }
 
     return localMatch || DEFAULT_FLAGSHIP_STORE;
@@ -404,6 +461,7 @@ export const StoreProvider = ({ children }) => {
         previewTemplateKey,
         setPreviewTemplateKey,
         clearPreviewTemplate,
+        isStoreResolved,
         loadingStore,
         loadStoreBySlug,
         resetToDefaultStore,

@@ -66,8 +66,8 @@ const T2Footer = () => {
   return (
     <>
       {/* 4-Column White Trust / Service Icon Strip */}
-      <section className="w-full bg-white border-t border-[#E5E1D8] py-8 sm:py-11">
-        <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 text-center">
+      <section className="w-full bg-white border-t border-[#E5E1D8] py-5 sm:py-8">
+        <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-7 text-center">
           {trustItems.map((item) => {
             const Icon = item.icon;
             return (

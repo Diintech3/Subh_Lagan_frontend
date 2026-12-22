@@ -19,6 +19,12 @@ import {
 const DEFAULT_OFFER_IMAGE =
   'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1200&q=85';
 
+const DEFAULT_HERO_PANELS = [
+  { title: 'Royal Banarasi Silk Saree Boutique', image: '/hero/hero-1.jpg' },
+  { title: 'Heritage Kanjivaram Silk Saree Palace', image: '/hero/hero-2.jpg' },
+  { title: 'Magenta Gold Tissue Banarasi Saree', image: '/hero/hero-3.jpg' },
+];
+
 const BANNER_SECTIONS = [
   {
     key: 'shopByOccasion',
@@ -69,6 +75,12 @@ const AdminBanners = () => {
   const [uploadingOfferImg, setUploadingOfferImg] = useState(false);
   const offerFileRef = useRef(null);
 
+  // Editable Homepage Hero Images (3 slides — desktop 3-panel & mobile carousel)
+  const [heroPanels, setHeroPanels] = useState(DEFAULT_HERO_PANELS);
+  const [uploadingHeroIdx, setUploadingHeroIdx] = useState(null);
+  const [savingHero, setSavingHero] = useState(false);
+  const heroFileRefs = useRef([]);
+
   const [editingCard, setEditingCard] = useState(null);
   const [cardTitle, setCardTitle] = useState('');
   const [cardSubtitle, setCardSubtitle] = useState('');
@@ -89,8 +101,77 @@ const AdminBanners = () => {
         promoLink: store.homeBanners?.specialOfferLink || '/shop',
         heroBannerUrl: store.heroBannerUrl || DEFAULT_OFFER_IMAGE,
       });
+
+      const savedPanels = Array.isArray(store.homeBanners?.heroPanels)
+        ? store.homeBanners.heroPanels
+        : [];
+      setHeroPanels(
+        DEFAULT_HERO_PANELS.map((def, idx) => ({
+          title: savedPanels[idx]?.title || savedPanels[idx]?.alt || def.title,
+          image: savedPanels[idx]?.image || savedPanels[idx]?.src || def.image,
+        }))
+      );
     }
   }, [store?._id, store?.promoDiscount, store?.promoCode, store?.heroBannerUrl, store?.homeBanners]);
+
+  const handleHeroFileUpload = async (idx, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingHeroIdx(idx);
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await uploadApi.uploadImage(fd);
+      if (res?.url) {
+        setHeroPanels((prev) =>
+          prev.map((p, i) => (i === idx ? { ...p, image: res.url } : p))
+        );
+        toast.success(`Hero image ${idx + 1} uploaded! Click Save Hero Images to publish.`);
+      }
+    } catch (err) {
+      toast.error(err.message || 'Upload failed');
+    } finally {
+      setUploadingHeroIdx(null);
+      if (heroFileRefs.current[idx]) heroFileRefs.current[idx].value = '';
+    }
+  };
+
+  const handleSaveHeroPanels = async (e) => {
+    e.preventDefault();
+    if (!store?._id) {
+      toast.error('Store not loaded yet. Please refresh and try again.');
+      return;
+    }
+    try {
+      setSavingHero(true);
+      const cleanPanels = heroPanels.map((p, idx) => ({
+        title: (p.title || '').trim() || DEFAULT_HERO_PANELS[idx].title,
+        alt: (p.title || '').trim() || DEFAULT_HERO_PANELS[idx].title,
+        image: (p.image || '').trim() || DEFAULT_HERO_PANELS[idx].image,
+        src: (p.image || '').trim() || DEFAULT_HERO_PANELS[idx].image,
+      }));
+      const nextHomeBanners = {
+        ...(store.homeBanners || {}),
+        heroPanels: cleanPanels,
+      };
+      const res = await storeApi.updateStore(store._id, { homeBanners: nextHomeBanners });
+      if (res?.success) {
+        const merged = { ...store, ...res.store };
+        setStore(merged);
+        try {
+          localStorage.setItem('active_store_data', JSON.stringify(merged));
+        } catch {
+          // ignore storage errors
+        }
+        toast.success('Homepage Hero Images updated live!');
+        refreshStore?.();
+      }
+    } catch (err) {
+      toast.error(err.message || 'Failed to update hero images');
+    } finally {
+      setSavingHero(false);
+    }
+  };
 
   const handleOfferFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -257,7 +338,7 @@ const AdminBanners = () => {
               Homepage Banners
             </h1>
             <p className="text-xs text-brandText-muted">
-              Manage Special Offer Banner and homepage showcase cards (Top 3D Hero Carousel stays fixed)
+              Manage Homepage Hero Images, Special Offer Banner, and showcase cards live on your storefront
             </p>
           </div>
           <button
@@ -272,6 +353,130 @@ const AdminBanners = () => {
             <span>Refresh</span>
           </button>
         </div>
+
+        {/* 0. Homepage Hero Section Images (3 Slides — Desktop 3-Panel & Mobile Carousel) */}
+        <form
+          onSubmit={handleSaveHeroPanels}
+          className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden"
+        >
+          <div className="bg-gradient-to-r from-[#2B0A13] via-[#3E101D] to-[#2B0A13] text-white px-5 py-4 flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-gold">
+                Top Storefront Banner
+              </span>
+              <h2 className="font-serif text-lg font-bold text-cream">
+                Homepage Hero Images (3 Panels)
+              </h2>
+            </div>
+            <ImageIcon className="w-5 h-5 text-gold shrink-0" />
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {heroPanels.map((panel, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-stone-200 overflow-hidden bg-stone-50 flex flex-col"
+                >
+                  <div className="relative aspect-[3/4] bg-stone-200 overflow-hidden">
+                    <img
+                      src={panel.image || DEFAULT_HERO_PANELS[idx].image}
+                      alt={panel.title || `Hero ${idx + 1}`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold uppercase tracking-wider">
+                      Panel {idx + 1}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      ref={(el) => {
+                        heroFileRefs.current[idx] = el;
+                      }}
+                      onChange={(e) => handleHeroFileUpload(idx, e)}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingHeroIdx === idx}
+                      onClick={() => heroFileRefs.current[idx]?.click()}
+                      className="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-lg bg-black/80 hover:bg-black text-white font-bold text-[11px] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {uploadingHeroIdx === idx ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-gold" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5 text-gold" />
+                      )}
+                      <span>Upload</span>
+                    </button>
+                  </div>
+
+                  <div className="p-3 space-y-2 text-xs">
+                    <div>
+                      <label className="block font-bold text-stone-600 mb-1">Caption / Alt</label>
+                      <input
+                        type="text"
+                        value={panel.title}
+                        onChange={(e) =>
+                          setHeroPanels((prev) =>
+                            prev.map((p, i) => (i === idx ? { ...p, title: e.target.value } : p))
+                          )
+                        }
+                        placeholder="e.g. Royal Banarasi Silk"
+                        className="w-full p-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-stone-600 mb-1">Image URL</label>
+                      <input
+                        type="text"
+                        value={panel.image}
+                        onChange={(e) =>
+                          setHeroPanels((prev) =>
+                            prev.map((p, i) => (i === idx ? { ...p, image: e.target.value } : p))
+                          )
+                        }
+                        placeholder="https://... or /hero/hero-1.jpg"
+                        className="w-full p-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+              <p className="text-[11px] text-stone-500">
+                Desktop par teeno panels side-by-side aur mobile par auto-slide carousel mein dikhte hain. Best ratio: 3:4 portrait.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeroPanels(DEFAULT_HERO_PANELS.map((d) => ({ ...d })));
+                    toast('Default hero images restored — click Save Hero Images to apply.');
+                  }}
+                  className="px-3.5 py-2 rounded-lg border border-stone-300 text-stone-700 hover:bg-stone-50 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingHero}
+                  className="px-5 py-2 rounded-lg bg-primary hover:bg-secondary text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow transition disabled:opacity-50 cursor-pointer"
+                >
+                  {savingHero ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5 text-gold" />
+                  )}
+                  <span>Save Hero Images</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
 
         {/* 1. Special Promotion Offer Banner */}
         <form

@@ -40,10 +40,10 @@ const T2EditorialCarousel = ({
   return (
     <section
       id={id}
-      className={`w-full bg-white py-7 sm:py-12 lg:py-14 ${sectionClassName}`}
+      className={`w-full bg-white py-4 sm:py-9 lg:py-11 ${sectionClassName}`}
     >
       {/* Centered Editorial Heading & Optional Olive Subtitle */}
-      <div className="max-w-2xl mx-auto px-4 text-center mb-5 sm:mb-8">
+      <div className="max-w-2xl mx-auto px-4 text-center mb-4 sm:mb-7">
         {heading && (
           <h2 className="t2-heading text-[19px] sm:text-[26px] lg:text-[30px] leading-tight">
             {heading}
@@ -73,79 +73,85 @@ const T2EditorialCarousel = ({
         {/* Horizontal Scroll Track: EXACTLY 2 full cards on mobile, 3 full cards on desktop */}
         <div
           ref={trackRef}
-          className="flex gap-2.5 sm:gap-4 lg:gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory t2-no-scrollbar"
+          className="flex items-stretch gap-2.5 sm:gap-4 lg:gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory t2-no-scrollbar"
         >
-          {items.map((item, idx) => (
-            <div
-              key={item.id || item.slug || idx}
-              className="snap-start shrink-0 w-[calc((100%-10px)/2)] sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-40px)/3)]"
-            >
-              <Link
-                to={item.link || '/shop'}
-                onClick={(e) => {
-                  if (item.product && panelMode === 'tryon') {
-                    e.preventDefault();
-                    openProductPanel(item.product);
-                  }
-                }}
-                className="group relative block aspect-[3/4] sm:aspect-[4/4.35] w-full overflow-hidden bg-[#F5F2EC]"
+          {items.map((item, idx) => {
+            const hasPrice = Boolean(item.priceLabel);
+            return (
+              <div
+                key={item.id || item.slug || idx}
+                className="snap-start shrink-0 w-[calc((100%-10px)/2)] sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-40px)/3)] flex"
               >
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-                {/* Bottom Gradient Vignette */}
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      'linear-gradient(to top, rgba(15, 13, 12, 0.62) 0%, rgba(15, 13, 12, 0.16) 40%, rgba(15, 13, 12, 0) 68%)',
-                  }}
-                />
-
-                {/* Optional subtle tag (saved looks only) */}
-                {item.topBadge && !item.priceLabel && (
-                  <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-white/90 text-[#1B243B] text-[8px] sm:text-[9.5px] uppercase tracking-[0.08em] font-semibold">
-                    {item.topBadge}
-                  </span>
-                )}
-
-                {/* Quick Try It On button on product cards (exact default flow) */}
-                {item.product && isSareeStore && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
+                <Link
+                  to={item.link || '/shop'}
+                  onClick={(e) => {
+                    if (item.product && panelMode === 'tryon') {
                       e.preventDefault();
-                      e.stopPropagation();
-                      tryOnProduct(item.product);
-                    }}
-                    title="Try this saree virtually"
-                    className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 inline-flex items-center gap-0.5 sm:gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-[#18181b]/90 hover:bg-[#18181b] text-white border border-[#D97706] rounded-full text-[7.5px] sm:text-[9px] font-bold uppercase tracking-wide shadow cursor-pointer transition active:scale-95"
-                  >
-                    <Shirt className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#D97706]" />
-                    <span className="hidden xs:inline">Try On</span>
-                  </button>
-                )}
+                      openProductPanel(item.product);
+                    }
+                  }}
+                  className="group flex flex-col w-full h-full bg-white border border-[#E5E1D8] hover:border-[#9A7D43]/70 transition-colors"
+                >
+                  {/* Clean Unobstructed Portrait Photo — ZERO text or dark scrim covering the image */}
+                  <div className="relative aspect-[2/3] sm:aspect-[4/4.35] w-full overflow-hidden bg-[#F5F2EC] shrink-0">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
 
-                {/* Bottom Centered Italic Serif Title + Price (aligned with Shop cards) + Frosted CTA Box */}
-                <div className="absolute inset-x-2 sm:inset-x-4 bottom-3 sm:bottom-6 flex flex-col items-center text-center gap-1 sm:gap-2">
-                  <span className="t2-card-title italic text-white text-[13px] sm:text-[18px] lg:text-[21px] font-medium leading-tight drop-shadow-sm line-clamp-1">
-                    {item.title}
-                  </span>
-                  {item.priceLabel && (
-                    <span className="text-white/95 text-[10.5px] sm:text-[12.5px] font-medium tracking-[0.06em] drop-shadow-sm">
-                      {item.priceLabel}
-                    </span>
+                    {/* Optional subtle tag (saved looks only) */}
+                    {item.topBadge && !hasPrice && (
+                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-white/90 text-[#1B243B] text-[8px] sm:text-[9.5px] uppercase tracking-[0.08em] font-semibold">
+                        {item.topBadge}
+                      </span>
+                    )}
+
+                    {/* Quick Try It On button on product cards (exact default flow) */}
+                    {item.product && isSareeStore && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          tryOnProduct(item.product);
+                        }}
+                        title="Try this saree virtually"
+                        className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 inline-flex items-center gap-0.5 sm:gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-[#18181b]/90 hover:bg-[#18181b] text-white border border-[#D97706] rounded-full text-[7.5px] sm:text-[9px] font-bold uppercase tracking-wide shadow cursor-pointer transition active:scale-95"
+                      >
+                        <Shirt className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#D97706]" />
+                        <span className="hidden xs:inline">Try On</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Clean Separate Info Box BELOW the Image */}
+                  {hasPrice ? (
+                    <div className="px-2.5 sm:px-3.5 py-2.5 sm:py-3 flex flex-col gap-2 flex-1 bg-white border-t border-[#E5E1D8]">
+                      <p className="text-[11px] sm:text-[12.5px] uppercase tracking-[0.05em] font-medium text-[#1B243B] leading-snug line-clamp-2 min-h-[2.5em]">
+                        {item.title}
+                      </p>
+                      <div className="mt-auto flex items-center justify-between gap-2">
+                        <span className="text-[12px] sm:text-[13.5px] font-semibold tracking-[0.02em] text-[#1B243B] whitespace-nowrap">
+                          {item.priceLabel}
+                        </span>
+                        <span className="t2-btn-primary inline-flex items-center justify-center px-3 sm:px-4 h-7 sm:h-8 text-[9px] sm:text-[10.5px] font-semibold uppercase tracking-[0.12em] shrink-0">
+                          Buy
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="px-2.5 sm:px-3.5 py-2.5 sm:py-3 flex items-center justify-center text-center flex-1 bg-white border-t border-[#E5E1D8]">
+                      <span className="t2-card-title text-[#1B243B] text-[13.5px] sm:text-[16.5px] lg:text-[18px] font-medium leading-tight line-clamp-2">
+                        {item.title}
+                      </span>
+                    </div>
                   )}
-                  <span className="t2-frosted-btn inline-flex items-center justify-center min-w-[82px] sm:min-w-[126px] h-[25px] sm:h-[32px] px-2.5 sm:px-4 text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] mt-0.5">
-                    {item.ctaLabel || ctaLabel}
-                  </span>
-                </div>
-              </Link>
-            </div>
-          ))}
+                </Link>
+              </div>
+            );
+          })}
         </div>
 
         {/* Right Arrow (desktop) */}

@@ -12,11 +12,10 @@ import { getT2Link } from '../utils/t2Links.js';
 import { getCachedT2Categories } from '../utils/t2CategoriesCache.js';
 import toast from 'react-hot-toast';
 
-const DEFAULT_HERO_IMAGE = '/models/model-1.png';
-const DESKTOP_HERO_TRIPTYCH = [
-  { src: '/models/model-1.png', alt: 'Royal Banarasi Silk Saree' },
-  { src: '/models/model-2.png', alt: 'Heritage Kanjivaram Silk Saree' },
-  { src: '/models/model-3.png', alt: 'Bridal Couture Saree' },
+const DEFAULT_HERO_PANELS = [
+  { src: '/hero/hero-1.jpg', alt: 'Royal Banarasi Silk Saree Boutique' },
+  { src: '/hero/hero-2.jpg', alt: 'Heritage Kanjivaram Silk Saree Palace' },
+  { src: '/hero/hero-3.jpg', alt: 'Magenta Gold Tissue Banarasi Saree' },
 ];
 
 const T2Home = () => {
@@ -34,6 +33,7 @@ const T2Home = () => {
   const [savedLooks, setSavedLooks] = useState([]);
   const [email, setEmail] = useState('');
   const [submittingEmail, setSubmittingEmail] = useState(false);
+  const [mobileHeroIdx, setMobileHeroIdx] = useState(0);
 
   const linkTo = (path) => getT2Link(store, isBoutiqueStore, path);
 
@@ -158,7 +158,7 @@ const T2Home = () => {
       id: p._id || p.slug,
       product: p,
       title: p.name,
-      image: p.images?.[0] || DEFAULT_HERO_IMAGE,
+      image: p.images?.[0] || DEFAULT_HERO_PANELS[0].src,
       priceLabel: p.discountPrice || p.price ? formatPrice(p.discountPrice || p.price) : '',
       link: linkTo(`/product/${p.slug || p._id}`),
       ctaLabel: 'VIEW PIECE',
@@ -294,10 +294,29 @@ const T2Home = () => {
     ctaLabel: 'VIEW LOOK',
   }));
 
+  // Dynamic Hero Section panels controlled from Client Dashboard -> Banners (fallback to approved /hero/hero-1..3.jpg)
+  const customHeroPanels = Array.isArray(store?.homeBanners?.heroPanels)
+    ? store.homeBanners.heroPanels
+    : [];
+  const heroPanels = DEFAULT_HERO_PANELS.map((def, idx) => {
+    const custom = customHeroPanels[idx];
+    const src = (custom?.image || custom?.src || '').trim() || def.src;
+    const alt = (custom?.title || custom?.alt || '').trim() || def.alt;
+    return { src, alt };
+  });
+
+  // Gentle auto-advance across the 3 hero panels on mobile
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMobileHeroIdx((prev) => (prev + 1) % heroPanels.length);
+    }, 4200);
+    return () => clearInterval(timer);
+  }, [heroPanels.length]);
+
   const rawHeroBanner = (store?.heroBannerUrl || '').trim();
   const isDefaultRedWallPhoto =
     !rawHeroBanner || rawHeroBanner.includes('photo-1610030469983-98e550d6193c');
-  const heroImage = isDefaultRedWallPhoto ? DEFAULT_HERO_IMAGE : rawHeroBanner;
+  const offerBannerImage = isDefaultRedWallPhoto ? heroPanels[0].src : rawHeroBanner;
   const promoCode = store?.promoCode || 'SUBHLAGAN30';
   const promoDiscount = store?.promoDiscount || 'Flat 30% Off Bridal';
   const promoSubtitle =
@@ -324,59 +343,69 @@ const T2Home = () => {
 
   return (
     <div className="w-full bg-white">
-      {/* 1. Balanced Editorial Hero Banner (sits cleanly below white header — zero head/crown clipping) */}
-      <section className="relative w-full aspect-[3/4] max-h-[470px] sm:aspect-auto sm:h-[520px] sm:max-h-none lg:h-[calc(100vh-102px)] lg:min-h-[520px] lg:max-h-[680px] overflow-hidden bg-[#1A1311]">
-        {/* Desktop: 3-panel 896x1200 lookbook triptych renders near-native 3:4 ratio with zero cropping */}
-        {isDefaultRedWallPhoto ? (
-          <>
-            <div className="hidden lg:grid lg:grid-cols-3 w-full h-full">
-              {DESKTOP_HERO_TRIPTYCH.map((panel, idx) => (
-                <div key={idx} className="relative w-full h-full overflow-hidden">
-                  <img
-                    src={panel.src}
-                    alt={panel.alt}
-                    fetchPriority={idx === 1 ? 'high' : 'auto'}
-                    decoding="async"
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-              ))}
+      {/* 1. Full-Bleed Luxury Editorial Hero Banner (Client-Dashboard editable; 3-panel desktop, smooth auto-slide mobile) */}
+      <section className="relative w-full h-[calc(100svh-168px)] min-h-[420px] max-h-[540px] sm:h-[540px] sm:max-h-none lg:h-[calc(100vh-102px)] lg:min-h-[540px] lg:max-h-[700px] overflow-hidden bg-[#241A15]">
+        {/* Desktop: 3-panel zoomed-in couture lookbook */}
+        <div className="hidden lg:grid lg:grid-cols-3 w-full h-full">
+          {heroPanels.map((panel, idx) => (
+            <div key={idx} className="relative w-full h-full overflow-hidden">
+              <img
+                src={panel.src}
+                alt={panel.alt}
+                fetchpriority={idx === 1 ? 'high' : 'auto'}
+                decoding="async"
+                className="w-full h-full object-cover object-top"
+              />
             </div>
-            <img
-              src={heroImage}
-              alt={store?.name || 'Royal Saree Collection'}
-              fetchPriority="high"
-              decoding="async"
-              className="lg:hidden w-full h-full object-cover object-top"
-            />
-          </>
-        ) : (
-          <img
-            src={heroImage}
-            alt={store?.name || 'Royal Saree Collection'}
-            fetchPriority="high"
-            decoding="async"
-            className="w-full h-full object-cover object-top"
-          />
-        )}
+          ))}
+        </div>
 
-        {/* Subtle bottom vignette only so the bottom CTA stays crisp without darkening model's face */}
+        {/* Mobile / Tablet: Full-bleed cross-fading portrait hero */}
+        <div className="lg:hidden relative w-full h-full">
+          {heroPanels.map((panel, idx) => (
+            <img
+              key={idx}
+              src={panel.src}
+              alt={panel.alt}
+              fetchpriority={idx === 0 ? 'high' : 'auto'}
+              decoding="async"
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-700 ${
+                idx === mobileHeroIdx ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Subtle bottom vignette so frosted CTA & mobile dots pop cleanly */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 68%, rgba(0,0,0,0.42) 100%)',
+              'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 68%, rgba(20,14,10,0.45) 100%)',
           }}
         />
 
-        {/* Single Bottom-Centered Frosted Rectangular CTA Box */}
-        <div className="absolute inset-x-0 bottom-4 sm:bottom-9 flex flex-col items-center px-4">
+        {/* Single Bottom-Centered Frosted Rectangular CTA Box + Subtle Mobile Slide Dots */}
+        <div className="absolute inset-x-0 bottom-5 sm:bottom-9 flex flex-col items-center gap-2.5 px-4">
           <Link
             to={linkTo('/shop')}
             className="t2-frosted-btn t2-serif px-6 sm:px-14 py-1.5 sm:py-3 text-[16px] sm:text-[26px] font-normal tracking-[0.02em] text-center"
           >
             Explore Collections
           </Link>
+          <div className="flex lg:hidden items-center gap-1.5">
+            {heroPanels.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Hero slide ${idx + 1}`}
+                onClick={() => setMobileHeroIdx(idx)}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  idx === mobileHeroIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/55'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </section>
 
@@ -427,7 +456,7 @@ const T2Home = () => {
       />
 
       {/* 8. Compact Side-by-Side Editorial Promotion Banner (Mobile & Desktop balanced!) */}
-      <section className="w-full py-7 sm:py-12 bg-white">
+      <section className="w-full py-4 sm:py-9 bg-white">
         <div className="max-w-[1260px] mx-auto px-3 sm:px-10 lg:px-14">
           <div
             className="grid grid-cols-12 items-center overflow-hidden"
@@ -457,12 +486,12 @@ const T2Home = () => {
                 </Link>
               </div>
             </div>
-            <div className="col-span-5 sm:col-span-5 h-[190px] sm:h-[260px] lg:h-[300px] flex items-end justify-center overflow-hidden pr-2 sm:pr-6 pt-2">
+            <div className="col-span-5 sm:col-span-5 h-[190px] sm:h-[260px] lg:h-[300px] overflow-hidden">
               <img
-                src={heroImage}
+                src={offerBannerImage}
                 alt={promoDiscount}
                 loading="lazy"
-                className="h-full w-auto max-w-full object-contain object-bottom mix-blend-multiply"
+                className="w-full h-full object-cover object-top"
               />
             </div>
           </div>
@@ -495,17 +524,17 @@ const T2Home = () => {
       )}
 
       {/* 12. Subtle Editorial Newsletter Strip */}
-      <section className="w-full bg-white py-12 sm:py-16 border-t border-[#E5E1D8]">
-        <div className="max-w-lg mx-auto px-5 text-center space-y-3">
-          <h3 className="t2-heading text-[20px] sm:text-[24px]">
+      <section className="w-full bg-white py-6 sm:py-10 border-t border-[#E5E1D8]">
+        <div className="max-w-lg mx-auto px-5 text-center space-y-2.5">
+          <h3 className="t2-heading text-[19px] sm:text-[23px]">
             Join Our Private Edit
           </h3>
-          <p className="t2-subtitle text-[14px]">
+          <p className="t2-subtitle text-[13px] sm:text-[14px]">
             Receive early invitations to bridal previews and newly loomed releases.
           </p>
           <form
             onSubmit={handleNewsletter}
-            className="pt-3 flex flex-col sm:flex-row gap-2.5"
+            className="pt-2 flex flex-col sm:flex-row gap-2"
           >
             <input
               id="t2-newsletter-email"

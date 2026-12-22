@@ -18,7 +18,10 @@ const TemplateFallbackLoader = () => (
  * Wraps storefront routes in the active template's Layout (Template 01 or Template 02)
  */
 export const StorefrontLayout = ({ children, hideChrome = false }) => {
-  const { activeTemplateKey, storeType } = useStore();
+  const { activeTemplateKey, storeType, isStoreResolved, previewTemplateKey } = useStore();
+  if (!isStoreResolved && !previewTemplateKey) {
+    return <TemplateFallbackLoader />;
+  }
   const entry = resolveTemplateEntry(activeTemplateKey, storeType);
   const Layout = entry.Layout || TEMPLATE_REGISTRY['saree-t1'].Layout;
 
@@ -35,7 +38,10 @@ export const StorefrontLayout = ({ children, hideChrome = false }) => {
  * from the active template, safely falling back to Template 01 if missing.
  */
 export const TemplatePage = ({ page }) => {
-  const { activeTemplateKey, storeType } = useStore();
+  const { activeTemplateKey, storeType, isStoreResolved, previewTemplateKey } = useStore();
+  if (!isStoreResolved && !previewTemplateKey) {
+    return <TemplateFallbackLoader />;
+  }
   const entry = resolveTemplateEntry(activeTemplateKey, storeType);
   const PageComponent =
     entry.pages?.[page] || TEMPLATE_REGISTRY['saree-t1'].pages?.[page];
