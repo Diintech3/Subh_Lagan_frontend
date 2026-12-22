@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useStore } from '../../context/StoreContext.jsx';
+import { storeApi } from '../../services/api.js';
+import './adminTemplateThemes.css';
 import {
   LayoutDashboard,
   PackagePlus,
@@ -26,8 +29,32 @@ import {
 
 const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
   const { user, logout, isImpersonating, stopImpersonation } = useAuth();
+  const { activeTemplateKey, setStore } = useStore();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Sync active template from authenticated client's own store so theme matches even on direct /client reload
+  useEffect(() => {
+    let active = true;
+    storeApi
+      .getMyStore()
+      .then((res) => {
+        if (active && res?.success && res.store) {
+          setStore(res.store);
+          try {
+            localStorage.setItem('active_store_data', JSON.stringify(res.store));
+          } catch {
+            // ignore storage errors
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isT2 = (activeTemplateKey || 'saree-t1').toLowerCase() === 'saree-t2';
 
   const handleLogout = () => {
     logout();
@@ -113,24 +140,44 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] flex flex-col">
+    <div
+      data-client-template={isT2 ? 'saree-t2' : 'saree-t1'}
+      className={`min-h-screen flex flex-col ${isT2 ? 'bg-white' : 'bg-[#FDFBF7]'}`}
+    >
       {/* Impersonation Banner when logged in directly by SuperAdmin / Admin */}
       {isImpersonating && (
-        <div className="bg-gradient-to-r from-[#2B0A13] via-[#4A1525] to-[#2B0A13] text-cream border-b border-gold/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg sticky top-0 z-[60]">
+        <div
+          className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg sticky top-0 z-[60] border-b ${
+            isT2
+              ? 'bg-[#1B243B] text-white border-[#9A7D43]/40'
+              : 'bg-gradient-to-r from-[#2B0A13] via-[#4A1525] to-[#2B0A13] text-cream border-gold/40'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 bg-gold text-primary font-black px-2 py-0.5 rounded text-[10px] uppercase tracking-wider shadow-sm">
+            <span
+              className={`inline-flex items-center gap-1 font-black px-2 py-0.5 text-[10px] uppercase tracking-wider shadow-sm ${
+                isT2 ? 'bg-[#CBB59F] text-[#1B243B]' : 'bg-gold text-primary rounded'
+              }`}
+            >
               <ShieldCheck className="w-3.5 h-3.5" />
               Direct Login Mode
             </span>
-            <span className="text-xs sm:text-sm font-medium text-cream">
-              Logged in as client: <strong className="text-gold font-bold">{user?.storeName || user?.name}</strong>
+            <span className={`text-xs sm:text-sm font-medium ${isT2 ? 'text-white/90' : 'text-cream'}`}>
+              Logged in as client:{' '}
+              <strong className={isT2 ? 'text-[#CBB59F] font-bold' : 'text-gold font-bold'}>
+                {user?.storeName || user?.name}
+              </strong>
               {user?.email && <span className="text-white/60 text-xs ml-1 font-mono">({user.email})</span>}
             </span>
           </div>
 
           <button
             onClick={handleReturnToAdminPortal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold hover:bg-gold-light text-primary font-bold text-xs shadow transition active:scale-95 ml-auto"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-bold text-xs shadow transition active:scale-95 ml-auto ${
+              isT2
+                ? 'bg-[#CBB59F] hover:bg-[#d8c5b1] text-[#1B243B]'
+                : 'rounded-lg bg-gold hover:bg-gold-light text-primary'
+            }`}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to SuperAdmin</span>
@@ -149,13 +196,17 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
 
       {/* Admin Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 h-screen w-72 bg-gradient-to-b from-[#2B0A13] via-[#3B0E1B] to-[#20060E] text-cream z-50 flex flex-col justify-between transition-transform duration-300 shadow-2xl select-none ${
+        className={`fixed lg:sticky top-0 h-screen w-72 z-50 flex flex-col justify-between transition-transform duration-300 shadow-2xl select-none ${
+          isT2
+            ? 'bg-[#1B243B] text-white border-r border-[#E5E1D8]/15'
+            : 'bg-gradient-to-b from-[#2B0A13] via-[#3B0E1B] to-[#20060E] text-cream'
+        } ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div className="flex flex-col flex-1 overflow-hidden">
           {/* Brand Header */}
-          <div className="p-5 border-b border-gold/20 flex items-center justify-between shrink-0">
+          <div className={`p-5 border-b flex items-center justify-between shrink-0 ${isT2 ? 'border-white/10' : 'border-gold/20'}`}>
             <Link to="/client" className="flex items-center gap-3 group">
               <img
                 src="/logo.png"
@@ -163,7 +214,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
                 className="h-14 w-auto object-contain drop-shadow group-hover:scale-105 transition-transform"
               />
               <div>
-                <p className="text-[10px] tracking-widest text-gold uppercase font-bold">
+                <p className={`text-[10px] tracking-widest uppercase font-bold ${isT2 ? 'text-[#CBB59F]' : 'text-gold'}`}>
                   Client Panel
                 </p>
               </div>
@@ -171,7 +222,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
 
             <button
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-1.5 text-cream/70 hover:text-white"
+              className="lg:hidden p-1.5 text-white/70 hover:text-white"
             >
               <X className="w-5 h-5" />
             </button>
@@ -182,7 +233,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
             
             {/* Section 1: Main Management */}
             <div>
-              <p className="px-3 text-[10px] uppercase tracking-widest text-gold font-bold mb-1.5">
+              <p className={`px-3 text-[10px] uppercase tracking-widest font-bold mb-1.5 ${isT2 ? 'text-[#CBB59F]' : 'text-gold'}`}>
                 Menu
               </p>
               <nav className="space-y-1">
@@ -196,10 +247,14 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) => {
                         const active = isActive || (item.to === '/client/products' && (window.location.pathname === '/client/store' || window.location.pathname === '/client/products'));
-                        return `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${
-                          active
-                            ? 'bg-gold text-primary font-extrabold shadow-md shadow-gold/20 translate-x-1'
-                            : 'text-cream/90 hover:bg-white/10 hover:text-white'
+                        return `flex items-center gap-3 px-3 py-2 text-sm font-bold tracking-wide transition-all ${
+                          isT2
+                            ? active
+                              ? 'bg-[#CBB59F] text-[#1B243B] font-extrabold'
+                              : 'text-white/85 hover:bg-white/10 hover:text-white'
+                            : active
+                              ? 'rounded-lg bg-gold text-primary font-extrabold shadow-md shadow-gold/20 translate-x-1'
+                              : 'rounded-lg text-cream/90 hover:bg-white/10 hover:text-white'
                         }`;
                       }}
                     >
@@ -212,8 +267,8 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
             </div>
 
             {/* Section 2: Help, Support, Credits */}
-            <div className="pt-2 border-t border-gold/15">
-              <p className="px-3 text-[10px] uppercase tracking-widest text-gold/80 font-bold mb-1.5">
+            <div className={`pt-2 border-t ${isT2 ? 'border-white/10' : 'border-gold/15'}`}>
+              <p className={`px-3 text-[10px] uppercase tracking-widest font-bold mb-1.5 ${isT2 ? 'text-[#CBB59F]/85' : 'text-gold/80'}`}>
                 Support
               </p>
               <nav className="space-y-1">
@@ -225,10 +280,14 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
                       to={item.to}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
-                          isActive
-                            ? 'bg-gold text-primary font-extrabold shadow-md shadow-gold/20 translate-x-1'
-                            : 'text-cream/90 hover:bg-white/10 hover:text-white'
+                        `flex items-center gap-3 px-3 py-2 text-xs font-bold tracking-wide transition-all ${
+                          isT2
+                            ? isActive
+                              ? 'bg-[#CBB59F] text-[#1B243B] font-extrabold'
+                              : 'text-white/85 hover:bg-white/10 hover:text-white'
+                            : isActive
+                              ? 'rounded-lg bg-gold text-primary font-extrabold shadow-md shadow-gold/20 translate-x-1'
+                              : 'rounded-lg text-cream/90 hover:bg-white/10 hover:text-white'
                         }`
                       }
                     >
@@ -244,15 +303,19 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
         </div>
 
         {/* Sidebar Footer */}
-        <div className="p-3 border-t border-gold/20 space-y-2 shrink-0">
+        <div className={`p-3 border-t space-y-2 shrink-0 ${isT2 ? 'border-white/10' : 'border-gold/20'}`}>
           <Link
             to={liveStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold text-cream hover:text-gold hover:bg-white/5 border border-gold/30 transition-all"
+            className={`flex items-center justify-between px-3 py-2 text-xs font-bold transition-all border ${
+              isT2
+                ? 'text-white hover:text-[#CBB59F] hover:bg-white/5 border-[#CBB59F]/35'
+                : 'rounded-lg text-cream hover:text-gold hover:bg-white/5 border-gold/30'
+            }`}
           >
             <span className="flex items-center gap-2">
-              <Store className="w-4 h-4 text-gold" />
+              <Store className={`w-4 h-4 ${isT2 ? 'text-[#CBB59F]' : 'text-gold'}`} />
               Live Store
             </span>
             <ExternalLink className="w-3.5 h-3.5 opacity-80" />
@@ -261,7 +324,11 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
           {isImpersonating && (
             <button
               onClick={handleReturnToAdminPortal}
-              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-gold/15 hover:bg-gold/25 text-gold text-[11px] font-bold border border-gold/30 transition"
+              className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-2 text-[11px] font-bold border transition ${
+                isT2
+                  ? 'bg-[#CBB59F]/15 hover:bg-[#CBB59F]/25 text-[#CBB59F] border-[#CBB59F]/35'
+                  : 'rounded-lg bg-gold/15 hover:bg-gold/25 text-gold border-gold/30'
+              }`}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Return to SuperAdmin</span>
@@ -270,20 +337,26 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
 
           <div className="flex items-center justify-between px-2 pt-1 border-t border-white/5">
             <div className="flex items-center gap-2 overflow-hidden">
-              <div className="w-7 h-7 rounded-full bg-gold/20 border border-gold/40 flex items-center justify-center text-xs font-bold text-gold shrink-0">
+              <div
+                className={`w-7 h-7 rounded-full border flex items-center justify-center text-xs font-bold shrink-0 ${
+                  isT2
+                    ? 'bg-[#CBB59F]/20 border-[#CBB59F]/45 text-[#CBB59F]'
+                    : 'bg-gold/20 border-gold/40 text-gold'
+                }`}
+              >
                 {(() => {
                   const displayName = user?.storeName || user?.name || 'Client';
                   return displayName.charAt(0).toUpperCase();
                 })()}
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-bold text-cream truncate">
+                <p className={`text-xs font-bold truncate ${isT2 ? 'text-white' : 'text-cream'}`}>
                   {user?.storeName || (user?.name || 'Client')
                     .replace(/\(Admin\)/gi, '(Client)')
                     .replace(/\bAdmin\b/gi, 'Client')}
                 </p>
                 {user?.email && (
-                  <p className="text-[10px] text-gold/70 truncate font-mono">
+                  <p className={`text-[10px] truncate font-mono ${isT2 ? 'text-[#CBB59F]/75' : 'text-gold/70'}`}>
                     {user.email}
                   </p>
                 )}
@@ -292,7 +365,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
 
             <button
               onClick={handleLogout}
-              className="p-1.5 text-cream/80 hover:text-red-400 hover:bg-white/5 rounded-lg transition"
+              className="p-1.5 text-white/80 hover:text-red-400 hover:bg-white/5 transition"
               title="Logout"
             >
               <LogOut className="w-4 h-4" />
@@ -304,7 +377,11 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
       {/* Main Admin Content View Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Mobile Bar */}
-        <header className="lg:hidden bg-primary text-white p-3 flex items-center justify-between border-b border-gold/20 shadow-sm">
+        <header
+          className={`lg:hidden text-white p-3 flex items-center justify-between border-b shadow-sm ${
+            isT2 ? 'bg-[#1B243B] border-white/10' : 'bg-primary border-gold/20'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -323,7 +400,9 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
             {isImpersonating && (
               <button
                 onClick={handleReturnToAdminPortal}
-                className="text-[10px] bg-gold text-primary font-bold px-2 py-1 rounded"
+                className={`text-[10px] font-bold px-2 py-1 ${
+                  isT2 ? 'bg-[#CBB59F] text-[#1B243B]' : 'bg-gold text-primary rounded'
+                }`}
               >
                 Exit
               </button>
@@ -331,7 +410,9 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
             <Link
               to={liveStoreUrl}
               target="_blank"
-              className="text-xs font-bold text-gold flex items-center gap-1"
+              className={`text-xs font-bold flex items-center gap-1 ${
+                isT2 ? 'text-[#CBB59F]' : 'text-gold'
+              }`}
             >
               <span>Live Store</span>
               <ExternalLink className="w-3 h-3" />

@@ -259,11 +259,23 @@ export const uploadApi = {
 // Store Customization & Multi-Industry Storefront APIs
 export const storeApi = {
   getStores: () => api.get('/stores'),
+  getMyStore: () => api.get('/stores/my-store'),
   getStoreBySlug: (slug) => api.get(`/stores/by-slug/${slug}`),
   getStoreByDomain: (domain) => api.get(`/stores/by-domain/${domain}`),
   createStore: (data) => api.post('/stores', data),
   updateStore: (id, data) => api.put(`/stores/${id}`, data),
+  updateStoreTemplate: (id, templateKey) => api.put(`/stores/${id}/template`, { templateKey }),
   deleteStore: (id) => api.delete(`/stores/${id}`),
+};
+
+// Dynamic Multi-Template Management APIs
+export const templateApi = {
+  getTemplates: (params) => api.get('/templates', { params }),
+  getTemplateByKey: (key) => api.get(`/templates/${key}`),
+  createTemplate: (data) => api.post('/templates', data),
+  updateTemplate: (id, data) => api.put(`/templates/${id}`, data),
+  setDefaultTemplate: (id) => api.put(`/templates/${id}/set-default`),
+  deleteTemplate: (id) => api.delete(`/templates/${id}`),
 };
 
 // Whats AI Marketing Integration APIs (All secrets stay on backend proxy)

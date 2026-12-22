@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 @layer base {
-  *, ::before, ::after {
+  *:not([data-template="saree-t2"]):not([data-template="saree-t2"] *),
+  *:not([data-template="saree-t2"]):not([data-template="saree-t2"] *)::before,
+  *:not([data-template="saree-t2"]):not([data-template="saree-t2"] *)::after {
     font-family: 'Roboto', system-ui, -apple-system, sans-serif;
   }
 
@@ -27,23 +29,31 @@
     max-width: 100vw;
   }
 
-  /* Solid weighted headings with Roboto font */
-  h1, h2, h3, h4, h5, h6 {
+  /* Solid weighted headings with Roboto font (scoped away from Template 02) */
+  h1:not([data-template="saree-t2"] *),
+  h2:not([data-template="saree-t2"] *),
+  h3:not([data-template="saree-t2"] *),
+  h4:not([data-template="saree-t2"] *),
+  h5:not([data-template="saree-t2"] *),
+  h6:not([data-template="saree-t2"] *) {
     font-family: 'Roboto', system-ui, -apple-system, sans-serif;
     font-weight: 700;
     color: inherit;
     letter-spacing: -0.015em;
   }
 
-  p {
+  p:not([data-template="saree-t2"] *) {
     font-weight: 500;
   }
 
-  b, strong {
+  b:not([data-template="saree-t2"] *), strong:not([data-template="saree-t2"] *) {
     font-weight: 700;
   }
 
-  button, input, select, textarea {
+  button:not([data-template="saree-t2"] *),
+  input:not([data-template="saree-t2"] *),
+  select:not([data-template="saree-t2"] *),
+  textarea:not([data-template="saree-t2"] *) {
     font-family: inherit;
     font-weight: 600;
   }

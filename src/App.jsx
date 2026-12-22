@@ -5,16 +5,10 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { WishlistProvider } from './context/WishlistContext.jsx';
-import { TryOnProvider, useTryOn } from './context/TryOnContext.jsx';
+import { TryOnProvider } from './context/TryOnContext.jsx';
 import { StoreProvider } from './context/StoreContext.jsx';
+import { StorefrontLayout, TemplatePage } from './templates/TemplateRenderer.jsx';
 
-import AnnouncementBar from './components/common/AnnouncementBar.jsx';
-import Navbar from './components/common/Navbar.jsx';
-import Footer from './components/common/Footer.jsx';
-import FittingRoomPanel from './components/tryon/FittingRoomPanel.jsx';
-import WhatsAppButton from './components/common/WhatsAppButton.jsx';
-import MobileBottomNav from './components/common/MobileBottomNav.jsx';
-import PWAInstallPrompt from './components/common/PWAInstallPrompt.jsx';
 import ProtectedRoute from './components/common/ProtectedRoute.jsx';
 import AdminRoute from './components/common/AdminRoute.jsx';
 import SuperAdminRoute from './components/common/SuperAdminRoute.jsx';
@@ -72,7 +66,6 @@ function ScrollToTop() {
 
 function AppShell() {
   const location = useLocation();
-  const { isOpen: isSplitOpen } = useTryOn();
 
   // Multi-Domain Tenant Isolation:
   // Detect if current domain is Anshu Jewellers (e.g. anshujewellers.com) OR route /anshu-jewellers
@@ -97,43 +90,20 @@ function AppShell() {
   const isAdminPortalRoute = location.pathname.startsWith('/admin-portal');
   const isClientAdminRoute = location.pathname.startsWith('/admin') || location.pathname.startsWith('/client');
   const isDashboardRoute = isSuperAdminRoute || isAdminPortalRoute || isClientAdminRoute;
-  const isAuthRoute =
-    ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname) ||
-    location.pathname.endsWith('/login');
+  const isCustomerAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(
+    location.pathname
+  );
+  const isAuthRoute = isCustomerAuthRoute || location.pathname.endsWith('/login');
   const hideChrome = isDashboardRoute || isAuthRoute;
-  const splitActive = !hideChrome && isSplitOpen;
 
-  return (
-    <div
-      className={`${
-        splitActive ? 'lg:h-screen lg:overflow-hidden' : ''
-      } min-h-screen flex flex-col ${
-        isDashboardRoute ? 'bg-[#FDFBF7]' : 'bg-cream/30 text-brandText selection:bg-gold/30 selection:text-primary'
-      }`}
-    >
-      {/* Keep Header 100% full width even when Left Try-On / Quick View panel opens */}
-      {!hideChrome && <AnnouncementBar />}
-      {!hideChrome && <Navbar />}
-
-      <div
-        className={`flex-1 min-h-0 flex flex-col ${
-          splitActive ? 'lg:flex-row lg:overflow-hidden' : ''
-        }`}
-      >
-        {!hideChrome && <FittingRoomPanel />}
-        <div
-          className={`flex-1 min-w-0 flex flex-col ${
-            splitActive ? 'lg:h-full lg:overflow-y-auto' : ''
-          }`}
-        >
-          <main className={`flex-1 ${!hideChrome ? 'pb-16 lg:pb-0' : ''}`}>
+  const routesNode = (
         <Routes>
           {/* Dedicated Login Portals */}
           <Route path="/superadmin/login" element={<Login portal="superadmin" />} />
           <Route path="/admin/login" element={<Login portal="admin" />} />
           <Route path="/client/login" element={<Login portal="client" />} />
 
-          {/* SuperAdmin Master Portal (4 Tabs: Overview, Manage Admin, Manage Client, Profile) */}
+          {/* SuperAdmin Master Portal */}
           <Route
             path="/superadmin"
             element={
@@ -143,7 +113,7 @@ function AppShell() {
             }
           />
 
-          {/* Admin Management Portal (3 Tabs: Overview, Manage Client, Profile) */}
+          {/* Admin Management Portal */}
           <Route
             path="/admin-portal"
             element={
@@ -156,15 +126,15 @@ function AppShell() {
           {/* Isolated Landing Pages */}
           <Route path="/anshu-jewellers" element={<AnshuJewellersLanding />} />
 
-          {/* Customer Facing Routes */}
-          <Route path="/" element={<Home />} />
-          <Route path="/store/:storeSlug" element={<Home />} />
-          <Route path="/store/:storeSlug/shop" element={<Shop />} />
+          {/* Customer Facing Storefront Routes (Rendered via active Template 01 / Template 02) */}
+          <Route path="/" element={<TemplatePage page="home" />} />
+          <Route path="/store/:storeSlug" element={<TemplatePage page="home" />} />
+          <Route path="/store/:storeSlug/shop" element={<TemplatePage page="shop" />} />
           <Route path="/store/:storeSlug/about" element={<AboutUs />} />
           <Route path="/store/:storeSlug/contact" element={<ContactUs />} />
-          <Route path="/store/:storeSlug/product/:identifier" element={<ProductDetail />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/product/:identifier" element={<ProductDetail />} />
+          <Route path="/store/:storeSlug/product/:identifier" element={<TemplatePage page="productDetail" />} />
+          <Route path="/shop" element={<TemplatePage page="shop" />} />
+          <Route path="/product/:identifier" element={<TemplatePage page="productDetail" />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order-success" element={<OrderSuccess />} />
@@ -330,15 +300,25 @@ function AppShell() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
-          </main>
-          {!hideChrome && <WhatsAppButton />}
-          {!hideChrome && <MobileBottomNav />}
-          {!hideChrome && <PWAInstallPrompt />}
-          {!hideChrome && <Footer />}
-        </div>
-      </div>
-    </div>
   );
+
+  if (isCustomerAuthRoute) {
+    return <StorefrontLayout hideChrome={true}>{routesNode}</StorefrontLayout>;
+  }
+
+  if (hideChrome) {
+    return (
+      <div
+        className={`min-h-screen flex flex-col ${
+          isDashboardRoute ? 'bg-[#FDFBF7]' : 'bg-cream/30 text-brandText selection:bg-gold/30 selection:text-primary'
+        }`}
+      >
+        <main className="flex-1">{routesNode}</main>
+      </div>
+    );
+  }
+
+  return <StorefrontLayout hideChrome={false}>{routesNode}</StorefrontLayout>;
 }
 
 function App() {

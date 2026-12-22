@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Download, X, Share2 } from 'lucide-react';
+import { useStore } from '../../context/StoreContext.jsx';
 
 const PWAInstallPrompt = () => {
   const location = useLocation();
+  const { activeTemplateKey } = useStore();
+  const isTemplate02 = activeTemplateKey === 'saree-t2';
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -46,17 +49,34 @@ const PWAInstallPrompt = () => {
     }
 
     // 4. Android / Chrome / Edge standard beforeinstallprompt
+    // Also consume early-captured event so lazy-loaded templates (Template 02) never miss it
+    let timer;
+    if (window.__slsDeferredInstallPrompt) {
+      setDeferredPrompt(window.__slsDeferredInstallPrompt);
+      timer = setTimeout(() => setShowPrompt(true), 2000);
+    }
+
     const handleBeforeInstall = (e) => {
       e.preventDefault();
+      window.__slsDeferredInstallPrompt = e;
       setDeferredPrompt(e);
-      // Wait 3 seconds after page load before showing
-      setTimeout(() => setShowPrompt(true), 3000);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setShowPrompt(true), 2500);
+    };
+
+    const handleAppInstalled = () => {
+      window.__slsDeferredInstallPrompt = null;
+      setDeferredPrompt(null);
+      setShowPrompt(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
 
     return () => {
+      if (timer) clearTimeout(timer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
 
@@ -73,6 +93,7 @@ const PWAInstallPrompt = () => {
     if (outcome === 'accepted') {
       setShowPrompt(false);
     }
+    window.__slsDeferredInstallPrompt = null;
     setDeferredPrompt(null);
   };
 
@@ -82,25 +103,39 @@ const PWAInstallPrompt = () => {
     localStorage.setItem('sls_pwa_dismissed', Date.now().toString());
   };
 
-  const hideOnRoutes = ['/product', '/cart', '/checkout', '/wishlist', '/profile'];
-  const shouldHideOnRoute = hideOnRoutes.some((p) => location.pathname.startsWith(p));
+  const hideOnRoutes = ['/product', '/cart', '/checkout', '/wishlist', '/profile', '/shop'];
+  const shouldHideOnRoute =
+    hideOnRoutes.some((p) => location.pathname.startsWith(p)) ||
+    location.pathname.endsWith('/shop');
   const isHomeRoute = location.pathname === '/' || location.pathname.startsWith('/store/');
 
-  // On Home mobile, wait until user scrolls past Hero so the Saree Price Card is never covered
+  // On Template 01 Home mobile, wait until user scrolls past Hero so the Saree Price Card is never covered
+  // On Template 02 Home, show cleanly above WhatsApp button without waiting for scroll
   if (!showPrompt || shouldHideOnRoute) return null;
-  const hideOverHeroMobile = isHomeRoute && !hasScrolledPastHero ? 'hidden sm:block' : 'block';
+  const hideOverHeroMobile =
+    !isTemplate02 && isHomeRoute && !hasScrolledPastHero ? 'hidden sm:block' : 'block';
 
   return (
     <>
-      {/* Compact floating Install App pill matching WhatsApp button vibe */}
+      {/* Compact floating Install App pill matching active template palette */}
       <div
         role="region"
         aria-label="Install App"
-        className={`${hideOverHeroMobile} fixed bottom-[126px] right-3 sm:bottom-[92px] sm:right-6 z-40 select-none`}
+        className={`${hideOverHeroMobile} fixed ${
+          isTemplate02 ? 'bottom-[180px] right-3.5 sm:bottom-[132px] sm:right-5' : 'bottom-[184px] right-3 sm:bottom-[140px] sm:right-5'
+        } z-40 select-none`}
       >
-        <div className="relative inline-flex items-center bg-[#681B2C] hover:bg-[#521523] text-white border border-gold/45 rounded-full shadow-[0_6px_20px_rgba(104,27,44,0.32)] hover:shadow-[0_10px_28px_rgba(104,27,44,0.42)] transition-all duration-300 hover:scale-105">
-          {/* Subtle gold pulse halo matching WhatsApp button */}
-          <span className="absolute inset-0 rounded-full bg-[#C6A15B] opacity-20 animate-ping pointer-events-none -z-10"></span>
+        <div
+          className={`relative inline-flex items-center transition-all duration-300 hover:scale-105 ${
+            isTemplate02
+              ? 'bg-[#4E342E] hover:bg-[#3A2621] text-white border border-[#9A7D43]/60 rounded-none shadow-[0_6px_20px_rgba(27,36,59,0.28)]'
+              : 'bg-[#681B2C] hover:bg-[#521523] text-white border border-gold/45 rounded-full shadow-[0_6px_20px_rgba(104,27,44,0.32)] hover:shadow-[0_10px_28px_rgba(104,27,44,0.42)]'
+          }`}
+        >
+          {/* Subtle gold pulse halo */}
+          {!isTemplate02 && (
+            <span className="absolute inset-0 rounded-full bg-[#C6A15B] opacity-20 animate-ping pointer-events-none -z-10"></span>
+          )}
 
           <button
             type="button"
@@ -124,7 +159,7 @@ const PWAInstallPrompt = () => {
 
       {/* iOS Safari Instruction Modal */}
       {showIOSInstructions && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-stone-200">
             <div className="flex justify-between items-start mb-3">
               <div className="flex items-center gap-2.5">

@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useStore } from '../../context/StoreContext.jsx';
 import { triggerGoogleAuth } from '../../utils/googleAuth.js';
 import { X, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const LoginModal = ({ isOpen, onClose }) => {
   const { login, loginWithGoogle } = useAuth();
+  const { store, activeTemplateKey } = useStore();
+  const isT2 = activeTemplateKey === 'saree-t2';
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -98,13 +102,18 @@ const LoginModal = ({ isOpen, onClose }) => {
     }
   };
 
-  return (
+  const modalMarkup = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/70 backdrop-blur-sm animate-in fade-in duration-200"
+      data-template={isT2 ? 'saree-t2' : 'saree-t1'}
+      className={`${
+        isT2 ? 't2-login-backdrop' : ''
+      } fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-sm animate-in fade-in duration-200`}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md bg-white rounded-3xl border border-gold/40 shadow-2xl p-6 sm:p-8 overflow-hidden select-none"
+        className={`${
+          isT2 ? 't2-login-card' : 'rounded-2xl sm:rounded-3xl border border-gold/40 shadow-2xl'
+        } relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-white p-5 sm:p-8 select-none`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -119,22 +128,38 @@ const LoginModal = ({ isOpen, onClose }) => {
 
         {/* Modal Header */}
         <div className="text-center mb-5">
-          <Link to="/" onClick={onClose} className="inline-block mb-2 group">
-            <img
-              src="/logo.png"
-              alt="Subh Lagan Sarees"
-              className="h-12 w-auto mx-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
-            />
-          </Link>
-          <span className="text-gold-dark text-[10px] uppercase tracking-[0.25em] font-extrabold block">
-            Welcome to Subh Lagan
-          </span>
-          <h2 className="font-serif text-2xl font-bold text-primary mt-0.5">
-            Customer Sign In
-          </h2>
-          <p className="text-xs text-stone-500 mt-1">
-            Sign in to access your royal saree orders, wishlist & account.
-          </p>
+          {isT2 ? (
+            <>
+              <span className="text-[#6A6F3B] text-[10px] uppercase tracking-[0.22em] font-semibold block">
+                {store?.name || 'Subh Lagan Sarees'}
+              </span>
+              <h2 className="font-serif text-[28px] font-medium text-[#1B243B] mt-1 tracking-[0.02em]">
+                Sign In
+              </h2>
+              <p className="text-xs text-[#5A5D66] mt-1">
+                Access your orders, wishlist &amp; saved try-on looks.
+              </p>
+            </>
+          ) : (
+            <>
+              <Link to="/" onClick={onClose} className="inline-block mb-2 group">
+                <img
+                  src="/logo.png"
+                  alt="Subh Lagan Sarees"
+                  className="h-12 w-auto mx-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+                />
+              </Link>
+              <span className="text-gold-dark text-[10px] uppercase tracking-[0.25em] font-extrabold block">
+                Welcome to Subh Lagan
+              </span>
+              <h2 className="font-serif text-2xl font-bold text-primary mt-0.5">
+                Customer Sign In
+              </h2>
+              <p className="text-xs text-stone-500 mt-1">
+                Sign in to access your royal saree orders, wishlist &amp; account.
+              </p>
+            </>
+          )}
         </div>
 
         {/* Option 1: Official Google Sign-In Button */}
@@ -170,11 +195,11 @@ const LoginModal = ({ isOpen, onClose }) => {
 
         {/* Divider */}
         <div className="relative flex items-center justify-center my-4">
-          <div className="border-t border-stone-200 w-full" />
-          <span className="bg-white px-3 text-[10px] uppercase font-bold text-stone-400 tracking-wider">
+          <div className="border-t border-stone-200 flex-1" />
+          <span className="bg-white px-3 text-[10px] uppercase font-bold text-stone-400 tracking-wider whitespace-nowrap">
             Or with Email
           </span>
-          <div className="border-t border-stone-200 w-full" />
+          <div className="border-t border-stone-200 flex-1" />
         </div>
 
         {/* Option 2: Email & Password Form */}
@@ -249,6 +274,10 @@ const LoginModal = ({ isOpen, onClose }) => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalMarkup, document.body)
+    : modalMarkup;
 };
 
 export default LoginModal;

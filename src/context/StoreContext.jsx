@@ -45,6 +45,7 @@ export const DEFAULT_FLAGSHIP_STORE = {
   heroSubheading: 'Authentic Banarasi & Kanjivaram Bridal Weaves direct to your doorstep.',
   promoCode: 'SUBHLAGAN30',
   promoDiscount: 'Flat 30% Off Bridal',
+  activeTemplateKey: 'saree-t1',
   status: 'active',
   isDefault: true,
 };
@@ -196,9 +197,39 @@ const StoreContext = createContext(null);
 export const StoreProvider = ({ children }) => {
   const location = useLocation();
 
-  // Initialize store strictly based on current URL / domain
+  // Helper to read cached store synchronously so refresh NEVER flashes the wrong template
+  const readCachedStoreForLocation = () => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('active_store_data');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.slug) return null;
+      const initialSlug = detectSlugFromLocation(window.location.pathname, window.location.search);
+      if (initialSlug.startsWith('domain:')) {
+        const host = initialSlug.replace('domain:', '').toLowerCase();
+        if (parsed.customDomain && parsed.customDomain.toLowerCase().replace(/^www\./, '') === host) {
+          return parsed;
+        }
+        return null;
+      }
+      if (
+        parsed.slug.toLowerCase() === initialSlug ||
+        (initialSlug === 'subh-lagan' && parsed.isDefault)
+      ) {
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Initialize store synchronously from cache when matching current URL (eliminates Template 01 -> 02 flash!)
   const [store, setStore] = useState(() => {
     if (typeof window !== 'undefined') {
+      const cached = readCachedStoreForLocation();
+      if (cached) return cached;
       const initialSlug = detectSlugFromLocation(window.location.pathname, window.location.search);
       if (initialSlug.startsWith('domain:')) {
         return DEFAULT_FLAGSHIP_STORE;
@@ -209,6 +240,38 @@ export const StoreProvider = ({ children }) => {
   });
 
   const [loadingStore, setLoadingStore] = useState(false);
+
+  // Template Preview Mode (?previewTemplate=saree-t2) persisted in sessionStorage
+  const [previewTemplateKey, setPreviewTemplateKey] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    const qp = (params.get('previewTemplate') || '').toLowerCase().trim();
+    if (qp) {
+      sessionStorage.setItem('sls_preview_template', qp);
+      return qp;
+    }
+    return (sessionStorage.getItem('sls_preview_template') || '').toLowerCase().trim();
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(location.search);
+    const qp = (params.get('previewTemplate') || '').toLowerCase().trim();
+    if (qp) {
+      sessionStorage.setItem('sls_preview_template', qp);
+      setPreviewTemplateKey(qp);
+    }
+  }, [location.search]);
+
+  const clearPreviewTemplate = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('sls_preview_template');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('previewTemplate');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+    setPreviewTemplateKey('');
+  };
 
   // Dynamic CSS Variables Injection whenever store colors change
   useEffect(() => {
@@ -249,7 +312,24 @@ export const StoreProvider = ({ children }) => {
       : getStoreBySlug(cleanSlug);
 
     if (localMatch) {
-      setStore((prev) => ({ ...localMatch, ...(prev?.homeBanners ? { homeBanners: prev.homeBanners } : {}) }));
+      // Preserve live activeTemplateKey & homeBanners when staying on the same store (eliminates route-change flash!)
+      setStore((prev) => {
+        if (prev && prev.slug === localMatch.slug) {
+          return prev;
+        }
+        try {
+          const raw = localStorage.getItem('active_store_data');
+          if (raw) {
+            const cached = JSON.parse(raw);
+            if (cached && cached.slug === localMatch.slug) {
+              return cached;
+            }
+          }
+        } catch {
+          // ignore invalid cache
+        }
+        return localMatch;
+      });
       if (typeof window !== 'undefined') {
         localStorage.setItem('active_store_slug', localMatch.slug);
         localStorage.setItem('sls_store_slug', localMatch.slug);
@@ -303,6 +383,13 @@ export const StoreProvider = ({ children }) => {
   const isJewelleryStore = storeType === 'jewellery';
   const isHairStore = storeType === 'hair';
   const isSareeStore = storeType === 'saree';
+  const activeTemplateKey = (
+    previewTemplateKey ||
+    store?.activeTemplateKey ||
+    'saree-t1'
+  )
+    .toLowerCase()
+    .trim();
 
   return (
     <StoreContext.Provider
@@ -313,6 +400,10 @@ export const StoreProvider = ({ children }) => {
         isJewelleryStore,
         isHairStore,
         isSareeStore,
+        activeTemplateKey,
+        previewTemplateKey,
+        setPreviewTemplateKey,
+        clearPreviewTemplate,
         loadingStore,
         loadStoreBySlug,
         resetToDefaultStore,

@@ -1,0 +1,131 @@
+/* =========================================================================
+   CLIENT PANEL DYNAMIC TEMPLATE THEMING
+   Strictly scoped under [data-client-template="saree-t2"].
+   When default template (saree-t1) is active, ZERO rules apply so the
+   original maroon/gold Client Panel stays 100% untouched.
+   Layout, spacing, positions & functionality stay 100% identical.
+   ========================================================================= */
+
+[data-client-template="saree-t2"] {
+  --t2-bg: #ffffff;
+  --t2-ivory: #fbf8ee;
+  --t2-champagne: #cbb59f;
+  --t2-navy: #1b243b;
+  --t2-navy-deep: #141b2e;
+  --t2-muted: #5a5d66;
+  --t2-olive: #6a6f3b;
+  --t2-gold-line: #9a7d43;
+  --t2-espresso: #4e342e;
+  --t2-espresso-hover: #3a2621;
+  --t2-border: #e5e1d8;
+
+  /* Override Tailwind semantic palette vars strictly inside Client Panel when Template 02 is active */
+  --color-primary: #4e342e;
+  --color-primary-light: #3a2621;
+  --color-primary-dark: #1b243b;
+  --color-secondary: #1b243b;
+  --color-gold: #9a7d43;
+  --color-gold-light: #cbb59f;
+  --color-gold-dark: #6a6f3b;
+
+  background-color: var(--t2-bg);
+  color: var(--t2-navy);
+  font-family: 'Karla', system-ui, -apple-system, sans-serif;
+}
+
+[data-client-template="saree-t2"] * {
+  font-family: 'Karla', system-ui, -apple-system, sans-serif;
+}
+
+[data-client-template="saree-t2"] .font-serif,
+[data-client-template="saree-t2"] main h1,
+[data-client-template="saree-t2"] main h2 {
+  font-family: 'Crimson Pro', Georgia, 'Times New Roman', serif !important;
+  letter-spacing: 0.015em;
+}
+
+/* Sharp editorial 0px corners on cards, buttons, tables, inputs & badges (preserve circular avatars/dots) */
+[data-client-template="saree-t2"] .rounded-3xl,
+[data-client-template="saree-t2"] .rounded-2xl,
+[data-client-template="saree-t2"] .rounded-xl,
+[data-client-template="saree-t2"] .rounded-lg,
+[data-client-template="saree-t2"] .rounded-md,
+[data-client-template="saree-t2"] main .rounded {
+  border-radius: 0px !important;
+}
+
+/* Calm hairline borders & flat editorial surfaces */
+[data-client-template="saree-t2"] main .border-stone-200,
+[data-client-template="saree-t2"] main .border-stone-200\/70,
+[data-client-template="saree-t2"] main .border-stone-100,
+[data-client-template="saree-t2"] main .border-gold\/25,
+[data-client-template="saree-t2"] main .border-gold\/30,
+[data-client-template="saree-t2"] main .border-gold\/40,
+[data-client-template="saree-t2"] main .border-gold\/50,
+[data-client-template="saree-t2"] main .border-amber-200,
+[data-client-template="saree-t2"] main .border-amber-200\/70 {
+  border-color: var(--t2-border) !important;
+}
+
+[data-client-template="saree-t2"] main .shadow-sm,
+[data-client-template="saree-t2"] main .shadow-md,
+[data-client-template="saree-t2"] main .shadow-lg,
+[data-client-template="saree-t2"] main .shadow-luxury,
+[data-client-template="saree-t2"] main .shadow-xs {
+  box-shadow: none !important;
+}
+
+/* Warm ivory secondary fills instead of loud yellow/cream */
+[data-client-template="saree-t2"] main .bg-cream,
+[data-client-template="saree-t2"] main .bg-cream\/30,
+[data-client-template="saree-t2"] main .bg-cream\/50,
+[data-client-template="saree-t2"] main .bg-cream\/60,
+[data-client-template="saree-t2"] main .bg-cream\/70,
+[data-client-template="saree-t2"] main .bg-\[\#FDFBF7\],
+[data-client-template="saree-t2"] main .bg-\[\#FFFDF9\],
+[data-client-template="saree-t2"] main .bg-amber-50,
+[data-client-template="saree-t2"] main .bg-amber-50\/60,
+[data-client-template="saree-t2"] main .bg-amber-50\/70,
+[data-client-template="saree-t2"] main .bg-yellow-50,
+[data-client-template="saree-t2"] main .bg-yellow-50\/60 {
+  background-color: var(--t2-ivory) !important;
+}
+
+/* Primary navy headings inside Client Panel */
+[data-client-template="saree-t2"] main h1:not(.text-white),
+[data-client-template="saree-t2"] main h2:not(.text-white),
+[data-client-template="saree-t2"] main h3:not(.text-white) {
+  color: var(--t2-navy);
+}
+
+/* Table header crisp ivory surface */
+[data-client-template="saree-t2"] main thead,
+[data-client-template="saree-t2"] main thead tr {
+  background-color: var(--t2-ivory) !important;
+  color: var(--t2-muted) !important;
+}
+
+[data-client-template="saree-t2"] main tbody tr {
+  border-color: var(--t2-border) !important;
+}
+
+[data-client-template="saree-t2"] main tbody tr:hover {
+  background-color: rgba(251, 248, 238, 0.7) !important;
+}
+
+/* Inputs, selects & textareas focus state */
+[data-client-template="saree-t2"] main input:focus,
+[data-client-template="saree-t2"] main select:focus,
+[data-client-template="saree-t2"] main textarea:focus {
+  border-color: var(--t2-navy) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+/* Subtle scrollbar inside Client Panel sidebar under Template 02 */
+[data-client-template="saree-t2"] aside ::-webkit-scrollbar {
+  width: 4px;
+}
+[data-client-template="saree-t2"] aside ::-webkit-scrollbar-thumb {
+  background: rgba(203, 181, 159, 0.35);
+}
