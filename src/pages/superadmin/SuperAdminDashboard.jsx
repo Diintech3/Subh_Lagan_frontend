@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { managementApi, userApi, storeApi } from '../../services/api.js';
+import WhatsAiAdminPanel from '../../components/admin/WhatsAiAdminPanel.jsx';
 import toast from 'react-hot-toast';
 import {
   ShieldAlert,
@@ -34,6 +35,7 @@ import {
   Server,
   RefreshCw,
   Coins,
+  MessageCircle,
   ChevronRight,
   UserPlus,
   Activity,
@@ -905,7 +907,27 @@ const SuperAdminDashboard = () => {
                   </span>
                 </button>
 
-                {/* 5. Profile */}
+                {/* 5. WhatsApp AI */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('whatsai');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold tracking-wide transition-all ${
+                    activeTab === 'whatsai'
+                      ? 'bg-gradient-to-r from-gold via-amber-500 to-gold-dark text-stone-950 font-black shadow-lg shadow-gold/25 translate-x-1'
+                      : 'text-cream/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp AI</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                </button>
+
+                {/* 6. Profile */}
                 <button
                   type="button"
                   onClick={() => {
@@ -2220,6 +2242,11 @@ const SuperAdminDashboard = () => {
               )}
             </div>
           )}
+
+          {/* ===================================================== */}
+          {/* TAB: WHATSAPP AI SETUP                               */}
+          {/* ===================================================== */}
+          {activeTab === 'whatsai' && <WhatsAiAdminPanel />}
 
           {/* ===================================================== */}
           {/* TAB 5: PROFILE                                       */}

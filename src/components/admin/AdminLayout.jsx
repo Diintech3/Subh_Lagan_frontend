@@ -21,6 +21,7 @@ import {
   Store,
   Layers,
   Image as ImageIcon,
+  MessageCircle,
 } from 'lucide-react';
 
 const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
@@ -84,6 +85,11 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
       to: '/client/playground',
       label: 'Playground',
       icon: Wand2,
+    },
+    {
+      to: '/client/whatsapp',
+      label: 'WhatsApp',
+      icon: MessageCircle,
     },
   ];
 

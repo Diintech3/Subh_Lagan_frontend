@@ -59,6 +59,7 @@ import AdminTrials from './pages/admin/AdminTrials.jsx';
 import AdminPlayground from './pages/admin/AdminPlayground.jsx';
 import AdminCredits from './pages/admin/AdminCredits.jsx';
 import AdminHelp from './pages/admin/AdminHelp.jsx';
+import AdminWhatsApp from './pages/admin/AdminWhatsApp.jsx';
 
 // Scroll to top automatically on route change
 function ScrollToTop() {
@@ -301,6 +302,14 @@ function AppShell() {
               </AdminRoute>
             }
           />
+          <Route
+            path="/client/whatsapp"
+            element={
+              <AdminRoute>
+                <AdminWhatsApp />
+              </AdminRoute>
+            }
+          />
 
           {/* Legacy /admin/* redirects -> /client/* (keeps /admin/login & /admin-portal untouched) */}
           <Route path="/admin" element={<Navigate to="/client" replace />} />
@@ -317,6 +326,7 @@ function AppShell() {
           <Route path="/admin/banners" element={<Navigate to="/client/banners" replace />} />
           <Route path="/admin/enquiries" element={<Navigate to="/client/enquiries" replace />} />
           <Route path="/admin/subscribers" element={<Navigate to="/client/subscribers" replace />} />
+          <Route path="/admin/whatsapp" element={<Navigate to="/client/whatsapp" replace />} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

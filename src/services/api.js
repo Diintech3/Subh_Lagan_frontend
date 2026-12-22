@@ -266,5 +266,65 @@ export const storeApi = {
   deleteStore: (id) => api.delete(`/stores/${id}`),
 };
 
+// Whats AI Marketing Integration APIs (All secrets stay on backend proxy)
+export const whatsAiApi = {
+  // Admin / SuperAdmin Setup
+  adminListClients: () => api.get('/whatsai/admin/clients'),
+  adminSaveConfig: (clientId, data) => api.put(`/whatsai/admin/clients/${clientId}/config`, data),
+  adminSyncClient: (clientId) => api.post(`/whatsai/admin/clients/${clientId}/sync`),
+  adminCheckStatus: (clientId) => api.get(`/whatsai/admin/clients/${clientId}/status`),
+  adminConnectWhatsApp: (clientId, data) => api.post(`/whatsai/admin/clients/${clientId}/whatsapp/connect`, data),
+  adminDisconnectWhatsApp: (clientId, clearWaba = true) =>
+    api.post(`/whatsai/admin/clients/${clientId}/whatsapp/disconnect`, { clearWaba }),
+  adminGetTemplates: (clientId) => api.get(`/whatsai/admin/clients/${clientId}/templates`),
+
+  // Client Panel
+  getMyStatus: (refresh = false) => api.get('/whatsai/status', { params: refresh ? { refresh: 'true' } : {} }),
+
+  // Contacts & Groups
+  getGroups: () => api.get('/whatsai/groups'),
+  createGroup: (data) => api.post('/whatsai/groups', data),
+  deleteGroup: (id) => api.delete(`/whatsai/groups/${id}`),
+  getContacts: (params) => api.get('/whatsai/contacts', { params }),
+  createContact: (data) => api.post('/whatsai/contacts', data),
+  updateContact: (id, data) => api.patch(`/whatsai/contacts/${id}`, data),
+  deleteContact: (id) => api.delete(`/whatsai/contacts/${id}`),
+  importContactsCsv: (formData) =>
+    api.post('/whatsai/contacts/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  syncOrdersToGroup: (groupId) => api.post('/whatsai/contacts/sync-orders', { groupId }),
+
+  // Templates
+  getTemplates: () => api.get('/whatsai/templates'),
+  uploadTemplateMedia: (formData) =>
+    api.post('/whatsai/templates/upload-media', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  createTemplate: (data) => api.post('/whatsai/templates', data),
+  updateTemplate: (id, data) => api.patch(`/whatsai/templates/${id}`, data),
+  submitTemplateToAdmin: (id) => api.post(`/whatsai/templates/${id}/submit-to-admin`),
+  deleteTemplate: (id) => api.delete(`/whatsai/templates/${id}`),
+
+  // Campaigns
+  getCampaigns: () => api.get('/whatsai/campaigns'),
+  getCampaignDetail: (id) => api.get(`/whatsai/campaigns/${id}`),
+  createCampaign: (data) => api.post('/whatsai/campaigns', data),
+  updateCampaign: (id, data) => api.patch(`/whatsai/campaigns/${id}`, data),
+  sendCampaign: (id) => api.post(`/whatsai/campaigns/${id}/send`),
+  deleteCampaign: (id) => api.delete(`/whatsai/campaigns/${id}`),
+
+  // Inbox & Direct Send
+  getConversations: () => api.get('/whatsai/inbox/conversations'),
+  getMessages: (conversationId) => api.get(`/whatsai/inbox/conversations/${conversationId}/messages`),
+  replyConversation: (conversationId, text) =>
+    api.post(`/whatsai/inbox/conversations/${conversationId}/reply`, { text }),
+  sendTemplateDirect: (data) => api.post('/whatsai/inbox/send-template', data),
+  markRead: (conversationId) => api.put(`/whatsai/inbox/conversations/${conversationId}/mark-read`),
+  resolveConversation: (conversationId) => api.put(`/whatsai/inbox/conversations/${conversationId}/resolve`),
+  assignConversation: (conversationId, assignedAgent) =>
+    api.patch(`/whatsai/inbox/conversations/${conversationId}/assign`, { assignedAgent }),
+};
+
 export default api;
 

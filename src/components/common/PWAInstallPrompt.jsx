@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, X, Share2, Sparkles } from 'lucide-react';
+import { Download, X, Share2 } from 'lucide-react';
 
 const PWAInstallPrompt = () => {
   const location = useLocation();
@@ -92,47 +92,35 @@ const PWAInstallPrompt = () => {
 
   return (
     <>
-      {/* Sleek compact floating app install banner */}
-      <aside
-        aria-label="Install Subh Lagan App"
-        className={`${hideOverHeroMobile} fixed bottom-[128px] left-3 right-3 sm:left-auto sm:right-6 sm:bottom-24 sm:max-w-xs z-40 bg-white/95 backdrop-blur-md border border-gold/30 rounded-2xl shadow-[0_8px_25px_rgba(104,27,44,0.15)] px-3 py-2 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3`}
+      {/* Compact floating Install App pill matching WhatsApp button vibe */}
+      <div
+        role="region"
+        aria-label="Install App"
+        className={`${hideOverHeroMobile} fixed bottom-[126px] right-3 sm:bottom-[92px] sm:right-6 z-40 select-none`}
       >
-        <div className="flex items-center gap-2.5">
-          {/* App Icon */}
-          <div className="w-8 h-8 rounded-xl bg-[#681B2C] p-1 flex items-center justify-center shrink-0 shadow-xs">
-            <img
-              src="/pwa-192x192.png"
-              alt="Subh Lagan"
-              className="w-full h-full object-contain rounded-lg"
-            />
-          </div>
+        <div className="relative inline-flex items-center bg-[#681B2C] hover:bg-[#521523] text-white border border-gold/45 rounded-full shadow-[0_6px_20px_rgba(104,27,44,0.32)] hover:shadow-[0_10px_28px_rgba(104,27,44,0.42)] transition-all duration-300 hover:scale-105">
+          {/* Subtle gold pulse halo matching WhatsApp button */}
+          <span className="absolute inset-0 rounded-full bg-[#C6A15B] opacity-20 animate-ping pointer-events-none -z-10"></span>
 
-          {/* Minimal Text */}
-          <div className="flex-1 min-w-0">
-            <h4 className="text-xs font-bold text-stone-900 truncate">
-              Subh Lagan App
-            </h4>
-          </div>
-
-          {/* Action Button */}
           <button
+            type="button"
             onClick={handleInstallClick}
-            className="flex items-center gap-1 bg-[#681B2C] hover:bg-[#521523] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-xs hover:shadow-md transition-all active:scale-95 shrink-0"
+            className="inline-flex items-center gap-1.5 pl-3 pr-2 py-2 sm:pl-3.5 sm:pr-2.5 sm:py-2.5 text-[11px] sm:text-xs font-bold whitespace-nowrap active:scale-95 transition-transform cursor-pointer"
           >
-            <Download className="w-3 h-3 text-gold" />
-            Install
+            <Download className="w-3.5 h-3.5 text-gold-light shrink-0" />
+            <span>Install App</span>
           </button>
 
-          {/* Close button */}
           <button
+            type="button"
             onClick={handleDismiss}
-            aria-label="Dismiss banner"
-            className="p-1 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors shrink-0"
+            aria-label="Dismiss install prompt"
+            className="pr-2.5 pl-1.5 py-2 sm:py-2.5 border-l border-white/20 text-white/75 hover:text-white transition-colors cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3 h-3" />
           </button>
         </div>
-      </aside>
+      </div>
 
       {/* iOS Safari Instruction Modal */}
       {showIOSInstructions && (
