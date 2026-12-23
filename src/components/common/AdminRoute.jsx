@@ -19,7 +19,7 @@ const AdminRoute = ({ children }) => {
   }
 
   if (!isAuthenticated || !['admin', 'client', 'superadmin'].includes(user?.role)) {
-    return <Navigate to="/client/login" state={{ from: location }} replace />;
+    return <Navigate to="/admin/login" state={{ from: location }} replace />;
   }
 
   return children;

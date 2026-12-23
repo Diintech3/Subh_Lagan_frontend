@@ -19,6 +19,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => getActiveToken(activePortal) || null);
   const [loading, setLoading] = useState(true);
   const [isImpersonating, setIsImpersonating] = useState(() => !!sessionStorage.getItem('sls_impersonator_token'));
+  const [phonePromptOpen, setPhonePromptOpen] = useState(false);
 
   // Sync token when switching between portals (superadmin, admin, client, customer)
   useEffect(() => {
@@ -98,8 +99,15 @@ export const AuthProvider = ({ children }) => {
         setActiveToken(res.token, 'customer');
         setToken(res.token);
         setUser(res.user);
-        toast.success(`Welcome back, ${res.user.name}! ✨`);
-        return { success: true, user: res.user };
+        toast.success(`Welcome, ${res.user.name}! ✨`);
+        if (res.needsPhoneVerification && res.user?.role === 'customer') {
+          setPhonePromptOpen(true);
+        }
+        return {
+          success: true,
+          user: res.user,
+          needsPhoneVerification: Boolean(res.needsPhoneVerification),
+        };
       }
       return { success: false, message: res.message };
     } catch (error) {
@@ -113,8 +121,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await authApi.sendMobileOtp({ phone });
       if (res.success) {
-        toast.success(res.message || 'OTP sent to mobile!', { icon: '📱' });
-        return { success: true, phone: res.phone, otp: res.otp, userName: res.userName };
+        toast.success(res.message || 'OTP sent to your WhatsApp!', { icon: '📱' });
+        return { success: true, phone: res.phone, cooldownSeconds: res.cooldownSeconds || 60 };
       }
       return { success: false, message: res.message };
     } catch (error) {
@@ -176,7 +184,7 @@ export const AuthProvider = ({ children }) => {
       if (res.success && res.token) {
         const targetRole = res.user?.role;
         const targetPortal = targetRole === 'admin' ? 'admin' : 'client';
-        const targetPath = targetRole === 'admin' ? '/admin-portal' : '/client';
+        const targetPath = targetRole === 'admin' ? '/admin-portal' : '/admin';
 
         setActiveToken(res.token, targetPortal);
         toast.success(`Opening ${res.user.storeName || res.user.name} in new tab...`);
@@ -229,6 +237,8 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
         isImpersonating,
+        phonePromptOpen,
+        setPhonePromptOpen,
         login,
         loginWithGoogle,
         sendMobileOtp,

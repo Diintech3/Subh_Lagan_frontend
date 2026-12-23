@@ -245,7 +245,7 @@ const AdminCategories = () => {
                   {/* Product Count & Actions */}
                   <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
                     <Link
-                      to={`/client/products?category=${encodeURIComponent(cat.slug)}`}
+                      to={`/admin/products?category=${encodeURIComponent(cat.slug)}`}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-[11px] transition"
                       title={`View ${cat.name} products`}
                     >

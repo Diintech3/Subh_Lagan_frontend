@@ -744,7 +744,7 @@ const SuperAdminDashboard = () => {
       setDirectLoginId(targetUser._id);
       const res = await impersonateAsClient(targetUser._id);
       if (res?.success) {
-        const dest = res.targetPath || (targetUser.role === 'admin' ? '/admin-portal' : '/client');
+        const dest = res.targetPath || (targetUser.role === 'admin' ? '/admin-portal' : '/admin');
         window.open(dest, '_blank', 'noopener,noreferrer');
       }
     } catch (err) {

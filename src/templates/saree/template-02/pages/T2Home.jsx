@@ -459,17 +459,17 @@ const T2Home = () => {
       <section className="w-full py-4 sm:py-9 bg-white">
         <div className="max-w-[1260px] mx-auto px-3 sm:px-10 lg:px-14">
           <div
-            className="grid grid-cols-12 items-center overflow-hidden"
+            className="grid grid-cols-12 items-stretch overflow-hidden"
             style={{ backgroundColor: '#FBF8EE', border: '1px solid #E5E1D8' }}
           >
-            <div className="col-span-7 sm:col-span-7 p-4 sm:p-10 lg:p-12 flex flex-col justify-center items-start gap-2 sm:gap-3.5">
-              <span className="text-[8.5px] sm:text-[10px] uppercase tracking-[0.18em] text-[#6A6F3B] font-semibold">
+            <div className="col-span-7 sm:col-span-6 p-4 sm:p-10 lg:p-14 flex flex-col justify-center items-start gap-2 sm:gap-4">
+              <span className="text-[8.5px] sm:text-[10.5px] uppercase tracking-[0.18em] text-[#6A6F3B] font-semibold">
                 Seasonal Offer
               </span>
-              <h3 className="t2-serif text-[19px] sm:text-[30px] lg:text-[34px] text-[#1B243B] font-normal leading-tight">
+              <h3 className="t2-serif text-[20px] sm:text-[34px] lg:text-[42px] text-[#1B243B] font-normal leading-tight">
                 {promoDiscount}
               </h3>
-              <p className="text-[11px] sm:text-[13.5px] text-[#5A5D66] leading-snug max-w-md line-clamp-2 sm:line-clamp-none">
+              <p className="text-[11px] sm:text-[14px] text-[#5A5D66] leading-snug max-w-md line-clamp-2 sm:line-clamp-none">
                 {promoSubtitle}
               </p>
               <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3">
@@ -486,12 +486,12 @@ const T2Home = () => {
                 </Link>
               </div>
             </div>
-            <div className="col-span-5 sm:col-span-5 h-[190px] sm:h-[260px] lg:h-[300px] overflow-hidden">
+            <div className="col-span-5 sm:col-span-6 h-[215px] sm:h-[320px] lg:h-[400px] overflow-hidden">
               <img
                 src={offerBannerImage}
                 alt={promoDiscount}
                 loading="lazy"
-                className="w-full h-full object-cover object-top"
+                className="w-full h-full object-cover object-[50%_10%] scale-[1.08] origin-top"
               />
             </div>
           </div>

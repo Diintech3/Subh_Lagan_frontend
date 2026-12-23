@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ListFilter, X, ArrowUp } from 'lucide-react';
+import { ListFilter, X, ArrowUp, ChevronDown, Check } from 'lucide-react';
 import { productApi } from '../../../../services/api.js';
 import { useStore } from '../../../../context/StoreContext.jsx';
 import T2ProductCard from '../components/T2ProductCard.jsx';
@@ -14,6 +14,61 @@ const SORT_OPTIONS = [
   { value: 'price-desc', label: 'Price: High to Low' },
   { value: 'rating', label: 'Top Rated' },
 ];
+
+const formatRupee = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+
+/**
+ * Custom Luxury Dropdown (replaces native blue browser <select>)
+ */
+const T2FilterSelect = ({ label, value, placeholder, options, isOpen, onToggle, onSelect }) => {
+  const activeOption = options.find((o) => o.value === value);
+  return (
+    <div className="relative">
+      <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1">
+        {label}
+      </p>
+      <button
+        type="button"
+        onClick={onToggle}
+        className={`w-full px-3 py-2 border bg-white text-[12px] text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+          isOpen ? 'border-[#1B243B]' : 'border-[#E5E1D8] hover:border-[#1B243B]/60'
+        }`}
+      >
+        <span className={activeOption && activeOption.value !== '' ? 'text-[#1B243B] font-medium truncate' : 'text-[#3C4355] truncate'}>
+          {activeOption ? activeOption.label : placeholder}
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#5A5D66] shrink-0 transition-transform ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+      {isOpen && (
+        <ul className="absolute left-0 right-0 mt-1 bg-white border border-[#E5E1D8] shadow-[0_12px_28px_rgba(27,36,59,0.14)] z-30 max-h-44 overflow-y-auto t2-thin-scroll py-1">
+          {options.map((opt) => {
+            const selected = opt.value === value;
+            return (
+              <li key={opt.value || '__all__'}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(opt.value)}
+                  className={`w-full px-3 py-2 text-[12px] flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+                    selected
+                      ? 'bg-[#FBF8EE] text-[#4E342E] font-semibold'
+                      : 'text-[#1B243B] hover:bg-[#FBF8EE]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {selected && <Check className="w-3.5 h-3.5 text-[#4E342E] shrink-0" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 /**
  * Twamev-inspired Product Listing Page (PLP)
@@ -31,7 +86,13 @@ const T2Shop = () => {
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [filterOptions, setFilterOptions] = useState({ fabrics: [], colors: [], occasions: [] });
+  const [filterOptions, setFilterOptions] = useState({
+    fabrics: [],
+    colors: [],
+    occasions: [],
+    priceRange: { min: 0, max: 50000 },
+  });
+  const [openSelect, setOpenSelect] = useState('');
   const [loading, setLoading] = useState(true);
   const [totalProducts, setTotalProducts] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -67,26 +128,40 @@ const T2Shop = () => {
         setCategories(cats);
       }
       if (fRes?.success) {
+        const rawMin = Number(fRes.priceRange?.min);
+        const rawMax = Number(fRes.priceRange?.max);
+        const minBound = Number.isFinite(rawMin) ? Math.max(0, Math.floor(rawMin / 100) * 100) : 0;
+        const maxBound =
+          Number.isFinite(rawMax) && rawMax > minBound
+            ? Math.ceil(rawMax / 100) * 100
+            : Math.max(minBound + 5000, 50000);
         setFilterOptions({
           fabrics: fRes.fabrics || [],
           colors: fRes.colors || [],
           occasions: fRes.occasions || [],
+          priceRange: { min: minBound, max: maxBound },
         });
       }
     });
   }, [storeSlug]);
 
-  // Escape key close & background scroll lock for Filter & Sort drawer
+  // Escape key close & full scroll lock (html + body) while Filter & Sort drawer is open
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!drawerOpen) {
+      setOpenSelect('');
+      return;
+    }
     const onKey = (e) => {
       if (e.key === 'Escape') setDrawerOpen(false);
     };
-    const prevOverflow = document.body.style.overflow;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
       window.removeEventListener('keydown', onKey);
     };
   }, [drawerOpen]);
@@ -354,13 +429,13 @@ const T2Shop = () => {
         </div>
       </div>
 
-      {/* Edge-to-Edge Editorial Portrait Product Wall (2-col tall cards on mobile, 3-col on desktop) */}
+      {/* Edge-to-Edge Zero-Gap Editorial Portrait Product Wall (2-col tall cards on mobile, 3-col on desktop) */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-1 gap-y-4 sm:gap-x-1.5 sm:gap-y-5">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0">
           {[...Array(9)].map((_, i) => (
-            <div key={i} className="space-y-2.5">
+            <div key={i} className="space-y-2.5 bg-white">
               <div className="aspect-[2/3] sm:aspect-[3/4] bg-[#F3EFE8] animate-pulse" />
-              <div className="px-2.5 space-y-1.5">
+              <div className="px-2.5 pb-3 space-y-1.5">
                 <div className="h-3 w-4/5 bg-[#F3EFE8] animate-pulse" />
                 <div className="h-3 w-1/3 bg-[#F3EFE8] animate-pulse" />
               </div>
@@ -378,7 +453,7 @@ const T2Shop = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-1 gap-y-3 sm:gap-x-1.5 sm:gap-y-4 bg-white">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0 bg-white">
           {products.map((product) => (
             <T2ProductCard key={product._id || product.slug} product={product} />
           ))}
@@ -442,11 +517,12 @@ const T2Shop = () => {
           style={{ top: `${drawerTop}px` }}
         >
           <div
-            className="fixed left-0 right-0 bottom-0 bg-black/40 t2-animate-fade"
+            className="fixed left-0 right-0 bottom-0 bg-black/40 t2-animate-fade touch-none"
             style={{ top: `${drawerTop}px` }}
+            onTouchMove={(e) => e.preventDefault()}
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative w-[272px] max-w-[78vw] sm:w-[300px] max-h-full bg-white text-[#1B243B] flex flex-col shadow-2xl t2-animate-right z-10 border-l border-b border-[#E5E1D8]">
+          <aside className="relative w-[272px] max-w-[78vw] sm:w-[300px] max-h-full bg-white text-[#1B243B] flex flex-col shadow-2xl t2-animate-right z-10 border-l border-b border-[#E5E1D8] overscroll-contain">
             <div className="px-4 py-2.5 border-b border-[#E5E1D8] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5">
                 <ListFilter className="w-3.5 h-3.5 stroke-[1.7] text-[#1B243B]" />
@@ -473,152 +549,172 @@ const T2Shop = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5 t2-thin-scroll">
+            <div
+              className="flex-1 overflow-y-auto px-4 py-3 space-y-3 t2-thin-scroll"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setOpenSelect('');
+              }}
+            >
               {/* SORT BY */}
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
-                  Sort By
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {SORT_OPTIONS.map((opt) => {
-                    const active = (draft.sort || 'newest') === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setDraft((p) => ({ ...p, sort: opt.value }))}
-                        className={`px-2.5 py-1 border text-[10.5px] leading-tight transition cursor-pointer ${
-                          active
-                            ? 'border-[#1B243B] bg-[#1B243B] text-white'
-                            : 'border-[#E5E1D8] text-[#3C4355] hover:border-[#1B243B]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <T2FilterSelect
+                label="Sort By"
+                value={draft.sort || 'newest'}
+                placeholder="Newest First"
+                options={SORT_OPTIONS}
+                isOpen={openSelect === 'sort'}
+                onToggle={() => setOpenSelect((s) => (s === 'sort' ? '' : 'sort'))}
+                onSelect={(val) => {
+                  setDraft((p) => ({ ...p, sort: val }));
+                  setOpenSelect('');
+                }}
+              />
 
               {/* FABRIC */}
               {filterOptions.fabrics.length > 0 && (
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
-                    Fabric
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {filterOptions.fabrics.map((f) => {
-                      const active = (draft.fabric || '').split(',').includes(f);
-                      return (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => toggleMulti('fabric', f)}
-                          className={`px-2.5 py-1 border text-[10.5px] leading-tight transition cursor-pointer ${
-                            active
-                              ? 'border-[#1B243B] bg-[#1B243B] text-white'
-                              : 'border-[#E5E1D8] text-[#3C4355] hover:border-[#1B243B]'
-                          }`}
-                        >
-                          {f}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <T2FilterSelect
+                  label="Fabric"
+                  value={(draft.fabric || '').split(',')[0] || ''}
+                  placeholder="All Fabrics"
+                  options={[
+                    { value: '', label: 'All Fabrics' },
+                    ...filterOptions.fabrics.map((f) => ({ value: f, label: f })),
+                  ]}
+                  isOpen={openSelect === 'fabric'}
+                  onToggle={() => setOpenSelect((s) => (s === 'fabric' ? '' : 'fabric'))}
+                  onSelect={(val) => {
+                    setDraft((p) => ({ ...p, fabric: val }));
+                    setOpenSelect('');
+                  }}
+                />
               )}
 
               {/* COLOUR */}
               {filterOptions.colors.length > 0 && (
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
-                    Colour
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {filterOptions.colors.map((c) => {
-                      const active = (draft.color || '').split(',').includes(c);
-                      return (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => toggleMulti('color', c)}
-                          className={`px-2.5 py-1 border text-[10.5px] leading-tight transition cursor-pointer ${
-                            active
-                              ? 'border-[#1B243B] bg-[#1B243B] text-white'
-                              : 'border-[#E5E1D8] text-[#3C4355] hover:border-[#1B243B]'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <T2FilterSelect
+                  label="Colour"
+                  value={(draft.color || '').split(',')[0] || ''}
+                  placeholder="All Colours"
+                  options={[
+                    { value: '', label: 'All Colours' },
+                    ...filterOptions.colors.map((c) => ({ value: c, label: c })),
+                  ]}
+                  isOpen={openSelect === 'color'}
+                  onToggle={() => setOpenSelect((s) => (s === 'color' ? '' : 'color'))}
+                  onSelect={(val) => {
+                    setDraft((p) => ({ ...p, color: val }));
+                    setOpenSelect('');
+                  }}
+                />
               )}
 
               {/* OCCASION */}
               {filterOptions.occasions.length > 0 && (
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
-                    Occasion
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {filterOptions.occasions.map((o) => {
-                      const active = (draft.occasion || '').split(',').includes(o);
-                      return (
-                        <button
-                          key={o}
-                          type="button"
-                          onClick={() => toggleMulti('occasion', o)}
-                          className={`px-2.5 py-1 border text-[10.5px] leading-tight transition cursor-pointer ${
-                            active
-                              ? 'border-[#1B243B] bg-[#1B243B] text-white'
-                              : 'border-[#E5E1D8] text-[#3C4355] hover:border-[#1B243B]'
-                          }`}
-                        >
-                          {o}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <T2FilterSelect
+                  label="Occasion"
+                  value={(draft.occasion || '').split(',')[0] || ''}
+                  placeholder="All Occasions"
+                  options={[
+                    { value: '', label: 'All Occasions' },
+                    ...filterOptions.occasions.map((o) => ({ value: o, label: o })),
+                  ]}
+                  isOpen={openSelect === 'occasion'}
+                  onToggle={() => setOpenSelect((s) => (s === 'occasion' ? '' : 'occasion'))}
+                  onSelect={(val) => {
+                    setDraft((p) => ({ ...p, occasion: val }));
+                    setOpenSelect('');
+                  }}
+                />
               )}
 
-              {/* PRICE */}
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
-                  Price
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    id="t2-min-price"
-                    name="minPrice"
-                    type="number"
-                    placeholder="Min ₹"
-                    value={draft.minPrice || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, minPrice: e.target.value }))}
-                    className="w-full min-w-0 px-2.5 py-1.5 border border-[#E5E1D8] text-[11.5px] focus:outline-none focus:border-[#1B243B]"
-                  />
-                  <input
-                    id="t2-max-price"
-                    name="maxPrice"
-                    type="number"
-                    placeholder="Max ₹"
-                    value={draft.maxPrice || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, maxPrice: e.target.value }))}
-                    className="w-full min-w-0 px-2.5 py-1.5 border border-[#E5E1D8] text-[11.5px] focus:outline-none focus:border-[#1B243B]"
-                  />
-                </div>
-              </div>
+              {/* DUAL-HANDLE PRICE RANGE SLIDER (Dynamic Min → Max from DB) */}
+              {(() => {
+                const boundMin = filterOptions.priceRange?.min ?? 0;
+                const boundMax = filterOptions.priceRange?.max ?? 50000;
+                const span = Math.max(100, boundMax - boundMin);
+                const step = span > 20000 ? 500 : 100;
+                const curMin =
+                  draft.minPrice !== '' && draft.minPrice !== undefined
+                    ? Math.max(boundMin, Math.min(Number(draft.minPrice), boundMax - step))
+                    : boundMin;
+                const curMax =
+                  draft.maxPrice !== '' && draft.maxPrice !== undefined
+                    ? Math.min(boundMax, Math.max(Number(draft.maxPrice), curMin + step))
+                    : boundMax;
+                const leftPct = ((curMin - boundMin) / span) * 100;
+                const rightPct = ((curMax - boundMin) / span) * 100;
 
-              {/* COLLECTIONS FLAGS */}
+                return (
+                  <div className="pt-0.5">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66]">
+                        Price Range
+                      </p>
+                      <span className="text-[11px] font-semibold text-[#1B243B]">
+                        {formatRupee(curMin)} — {formatRupee(curMax)}
+                      </span>
+                    </div>
+                    <div className="relative h-6 flex items-center select-none">
+                      {/* Full hairline track */}
+                      <div className="w-full h-[3px] bg-[#E5E1D8] rounded-full" />
+                      {/* Active espresso track */}
+                      <div
+                        className="absolute h-[3px] bg-[#4E342E] rounded-full pointer-events-none"
+                        style={{
+                          left: `${leftPct}%`,
+                          width: `${Math.max(0, rightPct - leftPct)}%`,
+                        }}
+                      />
+                      <input
+                        type="range"
+                        aria-label="Minimum price"
+                        min={boundMin}
+                        max={boundMax}
+                        step={step}
+                        value={curMin}
+                        onChange={(e) => {
+                          const next = Math.min(Number(e.target.value), curMax - step);
+                          setDraft((p) => ({
+                            ...p,
+                            minPrice: next <= boundMin ? '' : String(next),
+                          }));
+                        }}
+                        className="t2-range-input"
+                        style={{ zIndex: curMin > boundMax - span * 0.15 ? 5 : 3 }}
+                      />
+                      <input
+                        type="range"
+                        aria-label="Maximum price"
+                        min={boundMin}
+                        max={boundMax}
+                        step={step}
+                        value={curMax}
+                        onChange={(e) => {
+                          const next = Math.max(Number(e.target.value), curMin + step);
+                          setDraft((p) => ({
+                            ...p,
+                            maxPrice: next >= boundMax ? '' : String(next),
+                          }));
+                        }}
+                        className="t2-range-input"
+                        style={{ zIndex: 4 }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-[#5A5D66] mt-0.5">
+                      <span>{formatRupee(boundMin)}</span>
+                      <span>{formatRupee(boundMax)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* FEATURED EDITS */}
               <div>
                 <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5A5D66] mb-1.5">
                   Featured Edits
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { key: 'isBridal', label: 'Bridal Couture' },
+                    { key: 'isBridal', label: 'Bridal' },
                     { key: 'isBestSeller', label: 'Best Sellers' },
                     { key: 'isNewArrival', label: 'New Arrivals' },
                   ].map((item) => {

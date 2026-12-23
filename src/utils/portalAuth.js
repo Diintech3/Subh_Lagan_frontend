@@ -8,7 +8,7 @@ export const getPortalFromPath = (pathname = '') => {
   ).toLowerCase();
 
   if (path.startsWith('/superadmin')) return 'superadmin';
-  if (path === '/admin/login' || path.startsWith('/admin-portal')) return 'admin';
+  if (path.startsWith('/admin-portal')) return 'admin';
   if (path.startsWith('/admin') || path.startsWith('/client')) return 'client';
   return 'customer';
 };

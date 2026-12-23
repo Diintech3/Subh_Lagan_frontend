@@ -1,15 +1,18 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Sparkles, Heart, ShoppingBag, Shirt } from 'lucide-react';
+import { Home, Sparkles, LayoutGrid, Heart, ShoppingBag, Shirt } from 'lucide-react';
 import { useCart } from '../../context/CartContext.jsx';
 import { useWishlist } from '../../context/WishlistContext.jsx';
 import { useTryOn } from '../../context/TryOnContext.jsx';
+import { useStore } from '../../context/StoreContext.jsx';
 
 const MobileBottomNav = () => {
   const location = useLocation();
   const { totalQuantity } = useCart();
   const { wishlist } = useWishlist();
   const { openTryOn } = useTryOn();
+  const { activeTemplateKey } = useStore();
+  const isT2 = (activeTemplateKey || 'saree-t1').toLowerCase() === 'saree-t2';
 
   const wishlistCount = Array.isArray(wishlist) ? wishlist.length : 0;
   const isShopActive = location.pathname.startsWith('/shop') || location.pathname.startsWith('/product');
@@ -40,7 +43,7 @@ const MobileBottomNav = () => {
           )}
         </NavLink>
 
-        {/* 2. Sarees / Shop */}
+        {/* 2. Categories (Template 02) / Sarees (Template 01 untouched) */}
         <NavLink
           to="/shop"
           className={({ isActive }) =>
@@ -51,8 +54,14 @@ const MobileBottomNav = () => {
         >
           {({ isActive }) => (
             <>
-              <Sparkles className={`w-5 h-5 transition-transform duration-200 ${isActive || isShopActive ? 'scale-110 text-primary' : ''}`} />
-              <span className="text-[10px] tracking-tight mt-1">Sarees</span>
+              {isT2 ? (
+                <LayoutGrid className={`w-5 h-5 transition-transform duration-200 ${isActive || isShopActive ? 'scale-110 text-primary' : ''}`} />
+              ) : (
+                <Sparkles className={`w-5 h-5 transition-transform duration-200 ${isActive || isShopActive ? 'scale-110 text-primary' : ''}`} />
+              )}
+              <span className="text-[10px] tracking-tight mt-1">
+                {isT2 ? 'Category' : 'Sarees'}
+              </span>
               {(isActive || isShopActive) && (
                 <span className="absolute bottom-0 w-1.5 h-1.5 rounded-full bg-primary" />
               )}

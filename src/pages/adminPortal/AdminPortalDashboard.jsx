@@ -335,7 +335,7 @@ const AdminPortalDashboard = () => {
       setDirectLoginId(client._id);
       const res = await impersonateAsClient(client._id);
       if (res?.success) {
-        window.open(res.targetPath || '/client', '_blank', 'noopener,noreferrer');
+        window.open(res.targetPath || '/admin', '_blank', 'noopener,noreferrer');
       }
     } catch (err) {
       toast.error(err.message || 'Direct login failed');

@@ -62,7 +62,7 @@ const T2ProductCard = ({ product }) => {
       onClick={handleCardClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group flex flex-col w-full bg-white"
+      className="group flex flex-col w-full h-full bg-white"
     >
       {/* Tall Editorial Portrait Photo — 2:3 on mobile (matches Twamev so full dress shows cleanly) */}
       <div className="relative aspect-[2/3] sm:aspect-[3/4] w-full overflow-hidden bg-[#ECE6DC]">

@@ -46,7 +46,7 @@ const AdminProducts = () => {
     }
   }, [requestedCategory]);
 
-  // Form State (Title, Category, Price, Discount Price, Stock, Fabric, Description, Highlights)
+  // Form State (Title, Category, Price, Discount Price, Stock, Specs, Description, Highlights)
   const initialForm = {
     name: '',
     category: '',
@@ -54,6 +54,10 @@ const AdminProducts = () => {
     discountPrice: '',
     stock: '10',
     fabric: 'Pure Silk',
+    color: '',
+    occasion: '',
+    sareeLength: '5.5 Meters',
+    blouseDetails: '0.8 Meters Running Blouse Piece Included',
     description: '',
     isBestSeller: false,
     isNewArrival: true,
@@ -62,8 +66,9 @@ const AdminProducts = () => {
   };
   const [formData, setFormData] = useState(initialForm);
 
-  // Single Gallery Photo Upload State
-  const [imageUrl, setImageUrl] = useState('');
+  // Multi-Photo Gallery Upload State (up to 5 photos per product)
+  const MAX_IMAGES = 5;
+  const [images, setImages] = useState([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -128,7 +133,7 @@ const AdminProducts = () => {
       ...initialForm,
       category: categories[0]?._id || '',
     });
-    setImageUrl('');
+    setImages([]);
     setActiveTab('add');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -142,13 +147,17 @@ const AdminProducts = () => {
       discountPrice: prod.discountPrice || '',
       stock: prod.stock !== undefined && prod.stock !== null ? String(prod.stock) : '10',
       fabric: prod.fabric || 'Pure Silk',
+      color: prod.color || '',
+      occasion: prod.occasion || '',
+      sareeLength: prod.sareeLength || '5.5 Meters',
+      blouseDetails: prod.blouseDetails || '',
       description: prod.description || '',
       isBestSeller: Boolean(prod.isBestSeller),
       isNewArrival: Boolean(prod.isNewArrival),
       isBridal: Boolean(prod.isBridal),
       isFeatured: Boolean(prod.isFeatured),
     });
-    setImageUrl(prod.images?.[0] || '');
+    setImages(Array.isArray(prod.images) ? prod.images.filter(Boolean).slice(0, MAX_IMAGES) : []);
     setActiveTab('add');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -159,20 +168,41 @@ const AdminProducts = () => {
       ...initialForm,
       category: categories[0]?._id || '',
     });
-    setImageUrl('');
+    setImages([]);
   };
 
   const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const selectedFiles = Array.from(e.target.files || []);
+    if (selectedFiles.length === 0) return;
+
+    const remaining = MAX_IMAGES - images.length;
+    if (remaining <= 0) {
+      toast.error(`Maximum ${MAX_IMAGES} photos allowed per product.`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    const filesToUpload = selectedFiles.slice(0, remaining);
+    if (selectedFiles.length > remaining) {
+      toast(`Only ${remaining} more photo${remaining === 1 ? '' : 's'} added (max ${MAX_IMAGES}).`);
+    }
+
     try {
       setUploadingImage(true);
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await uploadApi.uploadImage(fd);
-      if (res && res.url) {
-        setImageUrl(res.url);
-        toast.success('Gallery photo uploaded successfully!');
+      const uploadedUrls = [];
+      for (const file of filesToUpload) {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await uploadApi.uploadImage(fd);
+        if (res && res.url) {
+          uploadedUrls.push(res.url);
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        setImages((prev) => [...prev, ...uploadedUrls].slice(0, MAX_IMAGES));
+        toast.success(
+          `${uploadedUrls.length} photo${uploadedUrls.length === 1 ? '' : 's'} uploaded successfully!`
+        );
       }
     } catch (err) {
       toast.error('Upload failed: ' + (err.message || 'Error'));
@@ -180,6 +210,21 @@ const AdminProducts = () => {
       setUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleRemoveImage = (idx) => {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSetCoverImage = (idx) => {
+    if (idx === 0) return;
+    setImages((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(idx, 1);
+      next.unshift(picked);
+      return next;
+    });
+    toast.success('Main cover photo updated!');
   };
 
   const handleSubmit = async (e) => {
@@ -201,7 +246,7 @@ const AdminProducts = () => {
         'pure-silk': 'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=1000&q=80',
       };
       const fallbackImg = chosenCat?.image || categoryFallbacks[catSlug] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80';
-      const finalImages = imageUrl ? [imageUrl] : (editingProduct?.images?.length ? editingProduct.images : [fallbackImg]);
+      const finalImages = images.length > 0 ? images : [fallbackImg];
 
       const parsedStock = formData.stock === '' ? 10 : Math.max(0, Number(formData.stock));
       const payload = {
@@ -212,6 +257,10 @@ const AdminProducts = () => {
         sku: editingProduct?.sku || `SLS-${Date.now().toString(36).toUpperCase()}`,
         stock: Number.isNaN(parsedStock) ? 10 : parsedStock,
         fabric: (formData.fabric || '').trim() || editingProduct?.fabric || 'Pure Silk',
+        color: (formData.color || '').trim(),
+        occasion: (formData.occasion || '').trim(),
+        sareeLength: (formData.sareeLength || '').trim(),
+        blouseDetails: (formData.blouseDetails || '').trim(),
         description: (formData.description || '').trim() || editingProduct?.description || `${formData.name} - Handcrafted luxury saree collection`,
         images: finalImages,
         isBestSeller: Boolean(formData.isBestSeller),
@@ -235,7 +284,7 @@ const AdminProducts = () => {
             ...initialForm,
             category: categories[0]?._id || '',
           });
-          setImageUrl('');
+          setImages([]);
           fetchProducts();
           setActiveTab('inventory');
         }
@@ -247,7 +296,7 @@ const AdminProducts = () => {
             ...initialForm,
             category: categories[0]?._id || '',
           });
-          setImageUrl('');
+          setImages([]);
           fetchProducts();
           setActiveTab('inventory');
         }
@@ -420,6 +469,58 @@ const AdminProducts = () => {
                 </div>
               </div>
 
+              {/* Row 2.4: Additional Dynamic Specifications */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Colour
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.color}
+                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                    placeholder="e.g. Emerald Green"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Occasion
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.occasion}
+                    onChange={(e) => setFormData({ ...formData, occasion: e.target.value })}
+                    placeholder="e.g. Bridal, Festive"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Saree Length
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.sareeLength}
+                    onChange={(e) => setFormData({ ...formData, sareeLength: e.target.value })}
+                    placeholder="e.g. 5.5 Meters"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Blouse Piece Details
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.blouseDetails}
+                    onChange={(e) => setFormData({ ...formData, blouseDetails: e.target.value })}
+                    placeholder="e.g. 0.8m Silk Blouse Included"
+                    className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm font-medium"
+                  />
+                </div>
+              </div>
+
               {/* Row 2.5: Description */}
               <div>
                 <label className="block font-semibold text-stone-700 mb-1">
@@ -464,69 +565,93 @@ const AdminProducts = () => {
                 </div>
               </div>
 
-              {/* Row 3: Upload Photo from Gallery */}
-              <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200">
-                <label className="block font-semibold text-stone-800 mb-1.5">
-                  Saree Photo (Gallery Upload)
-                </label>
+              {/* Row 3: Multi-Photo Upload from Gallery (up to 5 photos) */}
+              <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block font-semibold text-stone-800">
+                    Saree Photos (Up to {MAX_IMAGES} Photos)
+                  </label>
+                  <span className="text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                    {images.length} / {MAX_IMAGES} uploaded
+                  </span>
+                </div>
+
                 <input
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
                   accept="image/*"
+                  multiple
                   className="hidden"
                 />
 
-                {imageUrl ? (
-                  <div className="flex items-center gap-4 p-2.5 bg-white rounded-xl border border-stone-200 shadow-sm max-w-md">
-                    <img
-                      src={imageUrl}
-                      alt="Uploaded saree"
-                      className="w-16 h-20 object-cover rounded-lg border border-stone-200 shadow-sm"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-stone-900 text-xs">✓ Photo Uploaded from Gallery</p>
-                      <p className="text-[11px] text-emerald-600 font-medium">Ready for website showcase</p>
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingImage}
-                        className="text-[11px] text-primary hover:underline font-bold mt-1 inline-block"
+                {images.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                    {images.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className={`relative rounded-xl overflow-hidden bg-white border ${
+                          idx === 0 ? 'border-primary ring-1 ring-primary/30' : 'border-stone-200'
+                        } shadow-sm flex flex-col`}
                       >
-                        Change Photo
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setImageUrl('')}
-                      className="p-2 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                      title="Remove Photo"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                        <div className="relative aspect-[3/4] bg-stone-100">
+                          <img
+                            src={url}
+                            alt={`Product photo ${idx + 1}`}
+                            className="w-full h-full object-cover object-top"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-primary text-white text-[9px] font-bold uppercase tracking-wider shadow">
+                              Cover
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center transition cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                        {idx !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCoverImage(idx)}
+                            className="py-1.5 text-[10px] font-bold text-primary hover:bg-primary/5 border-t border-stone-100 transition cursor-pointer"
+                          >
+                            Set as Cover
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ) : (
+                )}
+
+                {images.length < MAX_IMAGES && (
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       disabled={uploadingImage}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary hover:bg-secondary text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary hover:bg-secondary text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
                     >
                       {uploadingImage ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin text-gold" />
-                          <span>Uploading from Gallery...</span>
+                          <span>Uploading Photos...</span>
                         </>
                       ) : (
                         <>
                           <Upload className="w-4 h-4 text-gold" />
-                          <span>📷 Upload Photo from Gallery</span>
+                          <span>
+                            {images.length === 0 ? 'Upload Photos from Gallery' : 'Add More Photos'}
+                          </span>
                         </>
                       )}
                     </button>
                     <span className="text-[11px] text-stone-500">
-                      Tap to choose photo from mobile gallery or device files
+                      Select 1 to {MAX_IMAGES - images.length} more photo{MAX_IMAGES - images.length === 1 ? '' : 's'} (first photo becomes Cover)
                     </span>
                   </div>
                 )}
@@ -542,7 +667,7 @@ const AdminProducts = () => {
                       ...initialForm,
                       category: categories[0]?._id || '',
                     });
-                    setImageUrl('');
+                    setImages([]);
                   }}
                   className="px-4 py-2.5 border border-stone-300 text-stone-700 rounded-lg hover:bg-stone-50 font-medium"
                 >

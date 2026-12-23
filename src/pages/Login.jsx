@@ -27,9 +27,9 @@ const Login = ({ portal }) => {
     portal ||
     (path.startsWith('/superadmin')
       ? 'superadmin'
-      : path.startsWith('/admin')
+      : path.startsWith('/admin-portal')
       ? 'admin'
-      : path.startsWith('/client')
+      : path.startsWith('/admin') || path.startsWith('/client')
       ? 'client'
       : 'customer');
 
@@ -69,16 +69,16 @@ const Login = ({ portal }) => {
       redirectTarget: '/admin-portal',
     },
     client: {
-      tag: 'CLIENT STORE DASHBOARD',
-      title: 'Client Store Sign In',
-      subtitle: 'Enter your Boutique credentials to manage products, sales & orders.',
+      tag: 'STORE ADMIN PANEL',
+      title: 'Admin Sign In',
+      subtitle: 'Enter your store credentials to manage products, orders & settings.',
       placeholder: 'Enter your email',
       buttonText: 'Sign In',
       buttonBg: 'bg-primary hover:bg-primary-light',
       badgeColor: 'text-primary bg-primary/10 border-primary/20',
       icon: Store,
       targetRole: 'client',
-      redirectTarget: '/client',
+      redirectTarget: '/admin',
     },
     customer: {
       tag: 'WELCOME TO SUBH LAGAN',
@@ -139,7 +139,7 @@ const Login = ({ portal }) => {
         !['client', 'admin', 'superadmin'].includes(role) &&
         !em.includes('client')
       ) {
-        toast.error('Access Denied: Only Client Store accounts can sign in here.');
+        toast.error('Access Denied: Only Store Admin accounts can sign in here.');
         return;
       }
 
@@ -151,7 +151,7 @@ const Login = ({ portal }) => {
       } else if (portalType === 'admin') {
         navigate('/admin-portal', { replace: true });
       } else if (portalType === 'client') {
-        navigate('/client', { replace: true });
+        navigate('/admin', { replace: true });
       } else {
         navigate(redirectPath, { replace: true });
       }

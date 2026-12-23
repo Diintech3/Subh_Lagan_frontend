@@ -419,7 +419,7 @@ const Navbar = () => {
 
                     {user?.role === 'client' && (
                       <Link
-                        to="/client"
+                        to="/admin"
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-gold/15 hover:bg-gold/25 border border-gold/40 transition-all group"
                       >
@@ -596,7 +596,7 @@ const Navbar = () => {
                                 </Link>
                               )}
                               {user?.role === 'client' && (
-                                <Link to="/client" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-primary hover:bg-cream rounded-lg">
+                                <Link to="/admin" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-primary hover:bg-cream rounded-lg">
                                   <Store className="w-4 h-4 text-gold-dark shrink-0" />
                                   <span>Store Dashboard</span>
                                 </Link>
@@ -749,7 +749,7 @@ const Navbar = () => {
                   )}
                   {user?.role === 'client' && (
                     <Link
-                      to="/client"
+                      to="/admin"
                       onClick={() => setMobileMenuOpen(false)}
                       className="block px-3 py-2 text-xs font-bold text-white bg-primary rounded-md flex items-center gap-2"
                     >

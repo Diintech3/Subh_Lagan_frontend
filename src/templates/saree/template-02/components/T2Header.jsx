@@ -25,6 +25,7 @@ import { useStore } from '../../../../context/StoreContext.jsx';
 import { useTryOn } from '../../../../context/TryOnContext.jsx';
 import { getT2Link } from '../utils/t2Links.js';
 import { getCachedT2Categories } from '../utils/t2CategoriesCache.js';
+import { productApi } from '../../../../services/api.js';
 
 /**
  * Twamev-inspired Smart Dual-State Header
@@ -50,12 +51,11 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
   const [accountOpen, setAccountOpen] = useState(false);
   const [headerBottom, setHeaderBottom] = useState(64);
   const [categories, setCategories] = useState([]);
+  const [sidebarFilters, setSidebarFilters] = useState({ fabrics: [], occasions: [] });
+  const sidebarFiltersLoadedRef = useRef(false);
 
-  // Smart scroll state
+  // Sticky scroll state (white header stays ALWAYS visible — never hides on scroll!)
   const [isScrolled, setIsScrolled] = useState(false);
-  const [headerHidden, setHeaderHidden] = useState(false);
-  const headerHiddenRef = useRef(false);
-  const lastScrollY = useRef(0);
   const headerRef = useRef(null);
   const accountRef = useRef(null);
   const mobileSheetRef = useRef(null);
@@ -106,7 +106,7 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
     };
   }, []);
 
-  // Close drawer / search overlay / account menu on Escape & lock scroll for full overlays
+  // Close drawer / search overlay / account menu on Escape & fully lock page scroll (html + body)
   useEffect(() => {
     if (!drawerOpen && !searchOpen && !accountOpen) return;
     const onKey = (e) => {
@@ -117,48 +117,52 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
       }
     };
     window.addEventListener('keydown', onKey);
-    let prevOverflow;
-    if (drawerOpen || searchOpen) {
-      prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
-      if (prevOverflow !== undefined) {
-        document.body.style.overflow = prevOverflow;
-      }
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKey);
     };
   }, [drawerOpen, searchOpen, accountOpen]);
 
-  // Scroll listener for dual-state smart header + sticky offset CSS variable for PLP utility bar
+  // Lazy-fetch dynamic Fabrics & Occasions when sidebar drawer opens
   useEffect(() => {
-    const applyStickyOffset = (hidden, scrolled) => {
+    if (!drawerOpen || sidebarFiltersLoadedRef.current) return;
+    sidebarFiltersLoadedRef.current = true;
+    productApi
+      .getFilters({ store: store?.slug || 'subh-lagan' })
+      .then((res) => {
+        if (res?.success) {
+          setSidebarFilters({
+            fabrics: (res.fabrics || []).filter(Boolean),
+            occasions: (res.occasions || []).filter(Boolean),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [drawerOpen, store?.slug]);
+
+  // Keep sticky white header ALWAYS visible & publish exact height for /shop sticky utility bar
+  useEffect(() => {
+    const applyStickyOffset = () => {
       if (typeof document === 'undefined') return;
       const h = window.innerWidth >= 640 ? '70px' : '64px';
-      const offset = !isSplitOpen && scrolled && !hidden ? h : '0px';
-      document.documentElement.style.setProperty('--t2-sticky-top', offset);
+      document.documentElement.style.setProperty('--t2-sticky-top', isSplitOpen ? '0px' : h);
     };
 
     const onScroll = () => {
-      const y = window.scrollY || 0;
-      const scrolled = y > 32;
-      setIsScrolled(scrolled);
-
-      let hidden = headerHiddenRef.current;
-      if (y > 260 && y > lastScrollY.current + 6) {
-        hidden = true;
-      } else if (y < lastScrollY.current - 6 || y <= 100) {
-        hidden = false;
-      }
-      headerHiddenRef.current = hidden;
-      setHeaderHidden(hidden);
-      applyStickyOffset(hidden, scrolled);
-      lastScrollY.current = y;
+      setIsScrolled((window.scrollY || 0) > 32);
+      applyStickyOffset();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', applyStickyOffset, { passive: true });
     onScroll();
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', applyStickyOffset);
       if (typeof document !== 'undefined') {
         document.documentElement.style.setProperty('--t2-sticky-top', '0px');
       }
@@ -230,15 +234,12 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
         <span className="truncate">{announcements[announcementIdx % announcements.length]}</span>
       </div>
 
-      {/* Main Dual-State Header (switches to full-width non-fixed bar when Try-On split panel is open) */}
+      {/* Main Persistent Solid White Header (sticky top-0 = zero jump & zero gap while scrolling!) */}
       <header
         ref={headerRef}
         className={`t2-header ${
-          isSplitOpen ? 'relative shrink-0' : 'fixed left-0 right-0'
-        } z-[100] ${headerClass} ${
-          !isSplitOpen && headerHidden ? 't2-header--hidden' : ''
-        }`}
-        style={isSplitOpen ? undefined : { top: isScrolled ? 0 : 32 }}
+          isSplitOpen ? 'relative shrink-0' : 'sticky top-0'
+        } z-[100] ${headerClass}`}
       >
         <div className="max-w-[1600px] mx-auto px-3.5 sm:px-7 h-16 sm:h-[70px] flex items-center justify-between gap-2">
           {/* Left Cluster: Desktop-only Hamburger + Minimal Uppercase Nav (NO burger on mobile) */}
@@ -425,7 +426,7 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
                     )}
                     {user?.role === 'client' && (
                       <Link
-                        to="/client"
+                        to="/admin"
                         onClick={() => setAccountOpen(false)}
                         className="flex items-center justify-between px-2.5 py-2 text-[#1B243B] bg-[#FBF8EE] hover:bg-[#F3EFE8] border border-[#E5E1D8] mb-1 transition"
                       >
@@ -495,7 +496,8 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
                           transition={{ duration: 0.18 }}
-                          className="absolute inset-0 bg-black/35"
+                          className="absolute inset-0 bg-black/35 touch-none"
+                          onTouchMove={(e) => e.preventDefault()}
                           onClick={() => setAccountOpen(false)}
                         />
 
@@ -567,7 +569,7 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
                             )}
                             {user?.role === 'client' && (
                               <Link
-                                to="/client"
+                                to="/admin"
                                 onClick={() => setAccountOpen(false)}
                                 className="flex items-center gap-2.5 px-2.5 py-2 text-[12px] font-medium text-[#1B243B] hover:bg-[#FBF8EE]"
                               >
@@ -635,14 +637,14 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
         </div>
       </header>
 
-      {/* Spacer on all pages so solid fixed white header never overlaps hero/page content */}
-      {!isSplitOpen && <div className="h-16 sm:h-[70px]" />}
+      {/* Header is sticky top-0 so it stays in document flow — no spacer needed */}
 
       {/* Slide-out Left Hamburger Drawer (100% Dynamic Categories) */}
       {drawerOpen && (
         <div className="fixed inset-0 z-[150] flex">
           <div
-            className="fixed inset-0 bg-black/45 t2-animate-fade"
+            className="fixed inset-0 bg-black/45 t2-animate-fade touch-none"
+            onTouchMove={(e) => e.preventDefault()}
             onClick={() => setDrawerOpen(false)}
           />
           <aside className="relative w-[86vw] max-w-[360px] h-full bg-white text-[#1B243B] flex flex-col overflow-hidden shadow-2xl t2-animate-left z-10">
@@ -735,6 +737,74 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
                   )}
                 </ul>
               </div>
+
+              {/* Featured Edits */}
+              <div className="pt-5 border-t border-[#E5E1D8]">
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#6A6F3B] font-semibold mb-3">
+                  Featured Edits
+                </p>
+                <ul className="space-y-2.5">
+                  {[
+                    { label: 'Bridal Couture', query: '/shop?isBridal=true' },
+                    { label: 'Best Sellers', query: '/shop?isBestSeller=true' },
+                    { label: 'New Arrivals', query: '/shop?isNewArrival=true' },
+                  ].map((item) => (
+                    <li key={item.label}>
+                      <Link
+                        to={getT2Link(store, isBoutiqueStore, item.query)}
+                        className="flex items-center justify-between py-0.5 text-[12px] uppercase tracking-[0.12em] text-[#1B243B] hover:text-[#6A6F3B] transition"
+                      >
+                        <span>{item.label}</span>
+                        <ChevronRight className="w-3.5 h-3.5 opacity-40" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Dynamic Shop By Occasion */}
+              {sidebarFilters.occasions.length > 0 && (
+                <div className="pt-5 border-t border-[#E5E1D8]">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#6A6F3B] font-semibold mb-3">
+                    Shop By Occasion
+                  </p>
+                  <ul className="space-y-2">
+                    {sidebarFilters.occasions.map((occ) => (
+                      <li key={occ}>
+                        <Link
+                          to={getT2Link(store, isBoutiqueStore, `/shop?occasion=${encodeURIComponent(occ)}`)}
+                          className="flex items-center justify-between py-0.5 text-[12px] text-[#3C4355] hover:text-[#1B243B] transition"
+                        >
+                          <span>{occ}</span>
+                          <ChevronRight className="w-3.5 h-3.5 opacity-35" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Dynamic Shop By Fabric */}
+              {sidebarFilters.fabrics.length > 0 && (
+                <div className="pt-5 border-t border-[#E5E1D8]">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#6A6F3B] font-semibold mb-3">
+                    Shop By Fabric
+                  </p>
+                  <ul className="space-y-2">
+                    {sidebarFilters.fabrics.map((fab) => (
+                      <li key={fab}>
+                        <Link
+                          to={getT2Link(store, isBoutiqueStore, `/shop?fabric=${encodeURIComponent(fab)}`)}
+                          className="flex items-center justify-between py-0.5 text-[12px] text-[#3C4355] hover:text-[#1B243B] transition"
+                        >
+                          <span>{fab}</span>
+                          <ChevronRight className="w-3.5 h-3.5 opacity-35" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Secondary Links */}
               <div className="pt-5 border-t border-[#E5E1D8]">

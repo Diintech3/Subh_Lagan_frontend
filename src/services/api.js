@@ -46,6 +46,11 @@ api.interceptors.response.use(
 
 // Auth endpoints
 export const authApi = {
+  getOtpConfig: () => api.get('/auth/otp-config'),
+  sendRegisterOtp: (data) => api.post('/auth/send-register-otp', data),
+  verifyRegisterOtp: (data) => api.post('/auth/verify-register-otp', data),
+  sendMyPhoneOtp: (data) => api.post('/auth/me/send-phone-otp', data),
+  verifyMyPhoneOtp: (data) => api.post('/auth/me/verify-phone', data),
   login: (data) => api.post('/auth/login', data),
   googleLogin: (data) => api.post('/auth/google', data),
   sendMobileOtp: (data) => api.post('/auth/send-mobile-otp', data),
@@ -111,6 +116,8 @@ export const orderApi = {
 export const reviewApi = {
   getProductReviews: (productId) => api.get(`/reviews/product/${productId}`),
   createReview: (data) => api.post('/reviews', data),
+  getAllAdmin: (params) => api.get('/reviews/admin/all', { params }),
+  deleteAdmin: (id) => api.delete(`/reviews/admin/${id}`),
 };
 
 // Contact & Newsletter

@@ -19,7 +19,7 @@ const AdminPortalRoute = ({ children }) => {
   }
 
   if (!isAuthenticated || !['admin', 'superadmin'].includes(user?.role)) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    return <Navigate to="/admin-portal/login" state={{ from: location }} replace />;
   }
 
   return children;

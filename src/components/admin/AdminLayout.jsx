@@ -25,9 +25,11 @@ import {
   Layers,
   Image as ImageIcon,
   MessageCircle,
+  MessageSquare,
+  Mail,
 } from 'lucide-react';
 
-const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
+const AdminLayout = ({ children, title = 'Store Admin Panel' }) => {
   const { user, logout, isImpersonating, stopImpersonation } = useAuth();
   const { activeTemplateKey, setStore } = useStore();
   const navigate = useNavigate();
@@ -78,62 +80,72 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
   // Section 1: Main Tabs (clean & optimized)
   const mainNavItems = [
     {
-      to: '/client',
+      to: '/admin',
       end: true,
       label: 'Overview',
       icon: LayoutDashboard,
     },
     {
-      to: '/client/products',
+      to: '/admin/products',
       label: 'Products',
       icon: ShoppingBag,
     },
     {
-      to: '/client/categories',
+      to: '/admin/categories',
       label: 'Categories',
       icon: Layers,
     },
     {
-      to: '/client/banners',
+      to: '/admin/banners',
       label: 'Banners',
       icon: ImageIcon,
     },
     {
-      to: '/client/sales',
+      to: '/admin/sales',
       label: 'Orders',
       icon: TrendingUp,
     },
     {
-      to: '/client/trials',
+      to: '/admin/trials',
       label: 'Trials',
       icon: Shirt,
     },
     {
-      to: '/client/playground',
+      to: '/admin/playground',
       label: 'Playground',
       icon: Wand2,
     },
     {
-      to: '/client/whatsapp',
+      to: '/admin/whatsapp',
       label: 'WhatsApp',
       icon: MessageCircle,
+    },
+    {
+      to: '/admin/reviews',
+      label: 'Reviews',
+      icon: MessageSquare,
+    },
+    {
+      to: '/admin/subscribers',
+      label: 'Subscribers',
+      icon: Mail,
     },
   ];
 
   // Section 2: Secondary Tabs (Credits kept only here)
   const secondaryNavItems = [
     {
-      to: '/client/help',
+      to: '/admin/help',
       label: 'Help',
       icon: HelpCircle,
     },
     {
-      to: '/client/support',
+      to: '/admin/support',
       label: 'Support',
       icon: LifeBuoy,
     },
     {
-      to: '/client/credits',
+      to: '/admin/credits',
       label: 'Credits',
       icon: Coins,
     },
@@ -207,7 +219,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
         <div className="flex flex-col flex-1 overflow-hidden">
           {/* Brand Header */}
           <div className={`p-5 border-b flex items-center justify-between shrink-0 ${isT2 ? 'border-white/10' : 'border-gold/20'}`}>
-            <Link to="/client" className="flex items-center gap-3 group">
+            <Link to="/admin" className="flex items-center gap-3 group">
               <img
                 src="/logo.png"
                 alt="Subh Lagan Sarees"
@@ -215,7 +227,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
               />
               <div>
                 <p className={`text-[10px] tracking-widest uppercase font-bold ${isT2 ? 'text-[#CBB59F]' : 'text-gold'}`}>
-                  Client Panel
+                  Admin Panel
                 </p>
               </div>
             </Link>
@@ -246,7 +258,7 @@ const AdminLayout = ({ children, title = 'Store Client Panel' }) => {
                       end={item.end}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) => {
-                        const active = isActive || (item.to === '/client/products' && (window.location.pathname === '/client/store' || window.location.pathname === '/client/products'));
+                        const active = isActive || (item.to === '/admin/products' && (window.location.pathname === '/admin/store' || window.location.pathname === '/admin/products'));
                         return `flex items-center gap-3 px-3 py-2 text-sm font-bold tracking-wide transition-all ${
                           isT2
                             ? active

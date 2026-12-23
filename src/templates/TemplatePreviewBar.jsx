@@ -44,7 +44,7 @@ const TemplatePreviewBar = () => {
         type="button"
         onClick={() => {
           clearPreviewTemplate();
-          window.location.href = '/client/templates';
+          window.location.href = '/admin-portal?tab=templates';
         }}
         style={{
           display: 'inline-flex',

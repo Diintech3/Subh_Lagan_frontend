@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Heart,
@@ -12,7 +12,6 @@ import {
   Send,
   ChevronLeft,
   ChevronRight,
-  Maximize2,
   X,
   CheckCircle2,
 } from 'lucide-react';
@@ -47,6 +46,15 @@ const T2ProductDetail = () => {
   const [ratingInput, setRatingInput] = useState(5);
   const [commentInput, setCommentInput] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  const mobileSliderRef = useRef(null);
+  const lightboxSliderRef = useRef(null);
+  const lastTapRef = useRef(0);
+  const touchStartRef = useRef({ x: 0, y: 0 });
+  const isTouchingRef = useRef(false);
+
+  const imageCount =
+    Array.isArray(product?.images) && product.images.length > 0 ? product.images.length : 1;
 
   const linkTo = (path) => getT2Link(store, isBoutiqueStore, path);
 
@@ -98,6 +106,32 @@ const T2ProductDetail = () => {
     };
   }, [lightboxOpen]);
 
+  // 3-second auto-slide across product images (pauses while swiping or in fullscreen)
+  useEffect(() => {
+    if (loading || !product || imageCount <= 1 || lightboxOpen) return;
+    const timer = setInterval(() => {
+      if (isTouchingRef.current) return;
+      setSelectedImage((prev) => {
+        const next = (prev + 1) % imageCount;
+        const el = mobileSliderRef.current;
+        if (el && el.clientWidth > 0) {
+          el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
+        }
+        return next;
+      });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [loading, product, imageCount, lightboxOpen]);
+
+  // Align fullscreen lightbox slider to currently selected image when opened
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const el = lightboxSliderRef.current;
+    if (el && el.clientWidth > 0) {
+      el.scrollTo({ left: selectedImage * el.clientWidth, behavior: 'instant' });
+    }
+  }, [lightboxOpen]);
+
   if (loading) {
     return (
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
@@ -132,8 +166,47 @@ const T2ProductDetail = () => {
   const effectivePrice = product.discountPrice || product.price;
   const discountLabel = calculateDiscount(product.price, product.discountPrice);
 
-  const prevImage = () => setSelectedImage((i) => (i - 1 + images.length) % images.length);
-  const nextImage = () => setSelectedImage((i) => (i + 1) % images.length);
+  const scrollLightboxTo = (idx) => {
+    const safeIdx = (idx + images.length) % images.length;
+    setSelectedImage(safeIdx);
+    const el = lightboxSliderRef.current;
+    if (el && el.clientWidth > 0) {
+      el.scrollTo({ left: safeIdx * el.clientWidth, behavior: 'smooth' });
+    }
+    const mobileEl = mobileSliderRef.current;
+    if (mobileEl && mobileEl.clientWidth > 0) {
+      mobileEl.scrollTo({ left: safeIdx * mobileEl.clientWidth, behavior: 'instant' });
+    }
+  };
+  const prevImage = () => scrollLightboxTo(selectedImage - 1);
+  const nextImage = () => scrollLightboxTo(selectedImage + 1);
+
+  const openLightboxAt = (idx) => {
+    setSelectedImage(idx);
+    setLightboxOpen(true);
+  };
+
+  // Double-tap detector for mobile touch (ignores single taps AND horizontal/vertical swipes)
+  const handleTouchStartImg = (e) => {
+    const t = e.touches?.[0];
+    if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+  const handleTouchDoubleTap = (idx, e) => {
+    const t = e.changedTouches?.[0];
+    if (t) {
+      const dx = Math.abs(t.clientX - touchStartRef.current.x);
+      const dy = Math.abs(t.clientY - touchStartRef.current.y);
+      if (dx > 12 || dy > 12) return;
+    }
+    const now = Date.now();
+    const delta = now - lastTapRef.current;
+    if (delta > 40 && delta < 320) {
+      lastTapRef.current = 0;
+      openLightboxAt(idx);
+    } else {
+      lastTapRef.current = now;
+    }
+  };
 
   const handleAddToCart = () => addToCart(product, quantity);
   const handleBuyNow = () => {
@@ -211,19 +284,19 @@ const T2ProductDetail = () => {
         </nav>
       </div>
 
-      {/* Balanced Above-The-Fold Product Detail Layout */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-8 pb-12 sm:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-start">
-        {/* Left Column: Proportionally Capped Gallery Stage */}
+      {/* Balanced Above-The-Fold Product Detail Layout (Full-bleed image width on mobile) */}
+      <section className="max-w-[1200px] mx-auto px-0 lg:px-8 pb-4 sm:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-10 items-start">
+        {/* Left Column: Edge-to-edge full-width gallery on mobile; clean thumbnail + photo split on desktop */}
         <div className="lg:col-span-6 flex flex-col-reverse sm:flex-row gap-3">
-          {/* Thumbnails */}
+          {/* Thumbnails (hidden on narrow mobile where swipe + dots feel cleaner) */}
           {images.length > 1 && (
-            <div className="flex sm:flex-col gap-2 overflow-x-auto sm:w-[70px] shrink-0 t2-no-scrollbar">
+            <div className="hidden sm:flex sm:flex-col gap-2 overflow-x-auto sm:w-[70px] shrink-0 t2-no-scrollbar">
               {images.map((img, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => setSelectedImage(i)}
-                  className={`w-14 h-16 sm:w-full sm:h-[82px] shrink-0 bg-[#FAF8F4] border p-0.5 overflow-hidden transition cursor-pointer ${
+                  className={`w-full h-[82px] shrink-0 bg-[#FAF8F4] border p-0.5 overflow-hidden transition cursor-pointer ${
                     selectedImage === i
                       ? 'border-[#1B243B]'
                       : 'border-[#E5E1D8] opacity-65 hover:opacity-100'
@@ -232,21 +305,61 @@ const T2ProductDetail = () => {
                   <img
                     src={img}
                     alt={`${product.name} view ${i + 1}`}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-cover object-top"
                   />
                 </button>
               ))}
             </div>
           )}
 
-          {/* Main Image Stage — fits cleanly above the fold on desktop, laptop & mobile */}
-          <div className="relative flex-1 bg-[#FAF8F4] border border-[#EAE5DC] h-[360px] sm:h-[450px] lg:h-[520px] xl:h-[560px] lg:max-h-[76vh] flex items-center justify-center overflow-hidden group">
-            <img
-              src={images[selectedImage]}
-              alt={product.name}
-              onClick={() => setLightboxOpen(true)}
-              className="w-full h-full object-contain mix-blend-multiply p-2 sm:p-4 cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.03]"
-            />
+          {/* Main Image Stage — full screen width on mobile, zero arrow/zoom button clutter */}
+          <div className="relative flex-1 w-full bg-[#ECE6DC] lg:bg-[#FAF8F4] lg:border lg:border-[#EAE5DC] overflow-hidden">
+            {/* Mobile Swipeable Full-Width Gallery (3s auto-slide + double-tap fullscreen) */}
+            <div
+              ref={mobileSliderRef}
+              className="sm:hidden flex overflow-x-auto snap-x snap-mandatory t2-no-scrollbar w-full"
+              onTouchStart={() => {
+                isTouchingRef.current = true;
+              }}
+              onTouchEnd={() => {
+                setTimeout(() => {
+                  isTouchingRef.current = false;
+                }, 400);
+              }}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+                if (idx !== selectedImage && idx >= 0 && idx < images.length) {
+                  setSelectedImage(idx);
+                }
+              }}
+            >
+              {images.map((img, i) => (
+                <div key={i} className="w-full shrink-0 snap-center aspect-[3/4] bg-[#ECE6DC]">
+                  <img
+                    src={img}
+                    alt={`${product.name} ${i + 1}`}
+                    onDoubleClick={() => openLightboxAt(i)}
+                    onTouchStart={handleTouchStartImg}
+                    onTouchEnd={(e) => handleTouchDoubleTap(i, e)}
+                    className="w-full h-full object-cover object-top select-none"
+                    draggable={false}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Clean Single Portrait Stage (double-click to open fullscreen) */}
+            <div className="hidden sm:flex items-center justify-center w-full h-[480px] lg:h-[540px] xl:h-[580px] lg:max-h-[78vh] group">
+              <img
+                src={images[selectedImage]}
+                alt={product.name}
+                onDoubleClick={() => openLightboxAt(selectedImage)}
+                title="Double-click to view full screen"
+                className="w-full h-full object-cover object-top lg:object-contain lg:mix-blend-multiply lg:p-3 cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.02] select-none"
+                draggable={false}
+              />
+            </div>
 
             {/* Top-Right Wishlist Heart */}
             <button
@@ -256,52 +369,30 @@ const T2ProductDetail = () => {
               className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-white/95 hover:bg-white border border-[#E5E1D8] flex items-center justify-center shadow-sm transition active:scale-90 cursor-pointer"
             >
               <Heart
-                className={`w-4 h-4 stroke-[1.6] ${inWishlist ? 'fill-[#4E342E] text-[#4E342E]' : 'text-[#1B243B]'
-                  }`}
+                className={`w-4 h-4 stroke-[1.6] ${
+                  inWishlist ? 'fill-[#4E342E] text-[#4E342E]' : 'text-[#1B243B]'
+                }`}
               />
             </button>
 
-            {/* Zoom Preview Button (top-left so WhatsApp FAB never overlaps on mobile!) */}
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(true)}
-              aria-label="Zoom product image"
-              title="Click to zoom full screen"
-              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white/95 hover:bg-white border border-[#E5E1D8] text-[#1B243B] text-[10px] uppercase tracking-[0.1em] font-semibold shadow-sm transition cursor-pointer"
-            >
-              <Maximize2 className="w-3.5 h-3.5 stroke-[1.6]" />
-              <span className="hidden sm:inline">Zoom</span>
-            </button>
-
-            {/* Image Counter Badge (when multiple photos) */}
+            {/* Minimal Bottom Dots on Mobile (only when multiple images exist) */}
             {images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={prevImage}
-                  aria-label="Previous image"
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white border border-[#E5E1D8] flex items-center justify-center text-[#1B243B] shadow-sm transition cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4 stroke-[1.6]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={nextImage}
-                  aria-label="Next image"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white border border-[#E5E1D8] flex items-center justify-center text-[#1B243B] shadow-sm transition cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4 stroke-[1.6]" />
-                </button>
-                <span className="absolute bottom-3 left-3 px-2 py-1 bg-white/90 border border-[#E5E1D8] text-[10px] font-semibold text-[#1B243B] tracking-[0.08em]">
-                  {selectedImage + 1} / {images.length}
-                </span>
-              </>
+              <div className="sm:hidden absolute inset-x-0 bottom-3 flex items-center justify-center gap-1.5 pointer-events-none">
+                {images.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === selectedImage ? 'w-5 bg-white shadow' : 'w-1.5 bg-white/55'
+                    }`}
+                  />
+                ))}
+              </div>
             )}
           </div>
         </div>
 
         {/* Right Column: Quiet Luxury Product Details Panel */}
-        <div className="lg:col-span-6 space-y-5">
+        <div className="lg:col-span-6 space-y-3 sm:space-y-4 px-3.5 sm:px-6 lg:px-0">
           {/* Category, Title & Price */}
           <div className="space-y-2 border-b border-[#E5E1D8] pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -378,39 +469,43 @@ const T2ProductDetail = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <div
+              className={`grid gap-2 pt-1 ${
+                isSareeStore ? 'grid-cols-3' : 'grid-cols-2'
+              }`}
+            >
               <button
                 type="button"
                 disabled={product.stock === 0}
                 onClick={handleAddToCart}
-                className="t2-btn-outline h-11 cursor-pointer disabled:opacity-40"
+                className="t2-btn-outline h-11 px-1.5 text-[10px] sm:text-[11px] tracking-[0.06em] sm:tracking-[0.1em] whitespace-nowrap cursor-pointer disabled:opacity-40"
               >
-                Add To Bag
+                Add to Bag
               </button>
               <button
                 type="button"
                 disabled={product.stock === 0}
                 onClick={handleBuyNow}
-                className="t2-btn-primary h-11 cursor-pointer disabled:opacity-40"
+                className="t2-btn-primary h-11 px-1.5 text-[10px] sm:text-[11px] tracking-[0.06em] sm:tracking-[0.1em] whitespace-nowrap cursor-pointer disabled:opacity-40"
               >
-                Buy Now (COD)
+                Buy Now
               </button>
+              {isSareeStore && (
+                <button
+                  type="button"
+                  onClick={() => tryOnProduct(product)}
+                  title="Try It On — AI Fitting Room"
+                  className="h-11 px-1.5 bg-[#18181b] hover:bg-[#27272a] text-white border border-[#D97706] text-[10px] sm:text-[11px] uppercase tracking-[0.06em] sm:tracking-[0.1em] font-semibold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition active:scale-[0.99] cursor-pointer"
+                >
+                  <Shirt className="w-3.5 h-3.5 text-[#D97706] stroke-[1.9] shrink-0" />
+                  <span>Try On</span>
+                </button>
+              )}
             </div>
-
-            {isSareeStore && (
-              <button
-                type="button"
-                onClick={() => tryOnProduct(product)}
-                className="w-full h-11 bg-[#18181b] hover:bg-[#27272a] text-white border border-[#D97706] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer"
-              >
-                <Shirt className="w-4 h-4 text-[#D97706] stroke-[1.8]" />
-                <span>Try It On — AI Fitting Room</span>
-              </button>
-            )}
           </div>
 
           {/* Description */}
-          <div className="pt-4 border-t border-[#E5E1D8] space-y-2">
+          <div className="pt-2.5 border-t border-[#E5E1D8] space-y-1.5">
             <h3 className="text-[10.5px] uppercase tracking-[0.16em] font-semibold text-[#1B243B]">
               Description
             </h3>
@@ -421,7 +516,7 @@ const T2ProductDetail = () => {
 
           {/* Compact Specifications Grid */}
           {specs.length > 0 && (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 bg-[#FAF8F4] border border-[#EAE5DC] text-[12px]">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-3 bg-[#FAF8F4] border border-[#EAE5DC] text-[12px]">
               {specs.map((s) => (
                 <div key={s.label} className={s.full ? 'col-span-2' : ''}>
                   <span className="text-[9.5px] uppercase tracking-[0.14em] text-[#6A6F3B] font-semibold block">
@@ -434,7 +529,7 @@ const T2ProductDetail = () => {
           )}
 
           {/* Service Guarantees */}
-          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E5E1D8] text-center text-[10px] uppercase tracking-[0.08em] text-[#5A5D66]">
+          <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#E5E1D8] text-center text-[10px] uppercase tracking-[0.08em] text-[#5A5D66]">
             <div className="flex flex-col items-center gap-1.5">
               <Truck className="w-4 h-4 text-[#6A6F3B] stroke-[1.4]" />
               <span>Free ₹1,999+</span>
@@ -452,16 +547,16 @@ const T2ProductDetail = () => {
       </section>
 
       {/* Reviews Section */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-8 py-10 sm:py-12 border-t border-[#E5E1D8] space-y-6">
+      <section className="max-w-4xl mx-auto px-3.5 sm:px-8 py-4 sm:py-7 border-t border-[#E5E1D8] space-y-3">
         <div className="text-center">
-          <h2 className="t2-heading text-[20px] sm:text-[24px]">
+          <h2 className="t2-heading text-[18px] sm:text-[22px]">
             Client Reviews ({reviews.length})
           </h2>
         </div>
 
         <form
           onSubmit={handleReviewSubmit}
-          className="p-5 sm:p-6 border border-[#E5E1D8] space-y-4 bg-[#FBF8EE]/60"
+          className="p-3 sm:p-5 border border-[#E5E1D8] space-y-2.5 bg-[#FBF8EE]/60"
         >
           <div className="flex items-center gap-3">
             <span className="text-[11px] uppercase tracking-[0.12em] font-semibold">Rating:</span>
@@ -518,7 +613,7 @@ const T2ProductDetail = () => {
             </div>
           ))}
           {reviews.length === 0 && (
-            <p className="text-center text-[12.5px] text-[#5A5D66] py-4">
+            <p className="text-center text-[12px] text-[#5A5D66] py-1.5">
               Be the first to review this piece.
             </p>
           )}
@@ -530,54 +625,81 @@ const T2ProductDetail = () => {
         <T2EditorialCarousel heading="You May Also Like" items={relatedItems} />
       )}
 
-      {/* Full-Screen Zoom Lightbox Preview */}
+      {/* True Edge-to-Edge Fullscreen Swipeable Lightbox (double-tap to open, × inside top-right) */}
       {lightboxOpen && (
-        <div
-          className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4 sm:p-8 t2-animate-fade"
-          onClick={() => setLightboxOpen(false)}
-        >
+        <div className="fixed inset-0 z-[200] bg-black t2-animate-fade">
+          {/* Close × inside top-right of the image */}
           <button
             type="button"
             onClick={() => setLightboxOpen(false)}
             aria-label="Close zoom view"
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            className="fixed top-4 right-4 z-[220] w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer transition active:scale-95"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 stroke-[1.8]" />
           </button>
 
+          {/* Desktop mouse prev/next arrows */}
           {images.length > 1 && (
             <>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  prevImage();
-                }}
+                onClick={prevImage}
                 aria-label="Previous image"
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                className="hidden sm:flex fixed left-4 top-1/2 -translate-y-1/2 z-[220] w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  nextImage();
-                }}
+                onClick={nextImage}
                 aria-label="Next image"
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                className="hidden sm:flex fixed right-4 top-1/2 -translate-y-1/2 z-[220] w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
             </>
           )}
 
-          <img
-            src={images[selectedImage]}
-            alt={product.name}
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-[88vh] object-contain bg-white p-2 shadow-2xl"
-          />
+          {/* Horizontal finger-swipeable fullscreen slider */}
+          <div
+            ref={lightboxSliderRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+              if (idx !== selectedImage && idx >= 0 && idx < images.length) {
+                setSelectedImage(idx);
+              }
+            }}
+            className="flex w-full h-full overflow-x-auto snap-x snap-mandatory t2-no-scrollbar"
+          >
+            {images.map((img, i) => (
+              <div
+                key={i}
+                className="w-full h-full shrink-0 snap-center flex items-center justify-center bg-black"
+              >
+                <img
+                  src={img}
+                  alt={`${product.name} ${i + 1}`}
+                  className="w-full h-full object-cover object-top sm:object-contain select-none"
+                  draggable={false}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Minimal bottom dots */}
+          {images.length > 1 && (
+            <div className="fixed inset-x-0 bottom-5 z-[220] flex items-center justify-center gap-1.5 pointer-events-none">
+              {images.map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 rounded-full transition-all ${
+                    i === selectedImage ? 'w-5 bg-white shadow' : 'w-1.5 bg-white/50'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

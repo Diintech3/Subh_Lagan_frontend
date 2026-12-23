@@ -41,13 +41,17 @@ const Template02Layout = ({ children, hideChrome = false }) => {
           className={`flex-1 min-w-0 flex flex-col ${splitActive ? 'lg:h-full lg:overflow-y-auto' : ''
             }`}
         >
-          <main className={`flex-1 bg-white ${!hideChrome ? 'pb-16 lg:pb-0' : ''}`}>
+          <main className="flex-1 bg-white">
             {children}
           </main>
           {!hideChrome && <VirtualTryOn />}
           {!hideChrome && <MobileBottomNav />}
           {!hideChrome && <PWAInstallPrompt />}
-          {!hideChrome && <T2Footer />}
+          {!hideChrome && (
+            <div className="pb-16 lg:pb-0 bg-[#FBF8EE]">
+              <T2Footer />
+            </div>
+          )}
         </div>
       </div>
     </div>
