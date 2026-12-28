@@ -717,21 +717,42 @@ const T2Header = ({ isHome = false, isSplitOpen = false }) => {
                   Categories ({categories.length})
                 </p>
                 <ul className="space-y-2.5">
-                  {categories.map((cat) => (
-                    <li key={cat._id || cat.slug}>
-                      <Link
-                        to={getT2Link(
-                          store,
-                          isBoutiqueStore,
-                          `/shop?category=${encodeURIComponent(cat.slug)}`
+                  {categories.map((cat) => {
+                    const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+                    return (
+                      <li key={cat._id || cat.slug}>
+                        <Link
+                          to={getT2Link(
+                            store,
+                            isBoutiqueStore,
+                            `/shop?category=${encodeURIComponent(cat.slug)}`
+                          )}
+                          className="flex items-center justify-between py-0.5 text-[12.5px] uppercase tracking-[0.12em] text-[#1B243B] hover:text-[#6A6F3B] transition font-medium"
+                        >
+                          <span>{cat.name}</span>
+                          <ChevronRight className="w-3.5 h-3.5 opacity-40" />
+                        </Link>
+                        {subs.length > 0 && (
+                          <ul className="pl-3 mt-1.5 space-y-1.5 border-l border-[#E5E1D8]">
+                            {subs.map((sub) => (
+                              <li key={sub._id || sub.slug}>
+                                <Link
+                                  to={getT2Link(
+                                    store,
+                                    isBoutiqueStore,
+                                    `/shop?category=${encodeURIComponent(cat.slug)}&subcategory=${encodeURIComponent(sub.slug)}`
+                                  )}
+                                  className="block py-0.5 text-[11px] uppercase tracking-[0.09em] text-[#5A5D66] hover:text-[#1B243B] transition"
+                                >
+                                  {sub.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
                         )}
-                        className="flex items-center justify-between py-0.5 text-[12.5px] uppercase tracking-[0.12em] text-[#1B243B] hover:text-[#6A6F3B] transition"
-                      >
-                        <span>{cat.name}</span>
-                        <ChevronRight className="w-3.5 h-3.5 opacity-40" />
-                      </Link>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                   {categories.length === 0 && (
                     <li className="text-[11px] text-[#5A5D66]">No categories loaded yet.</li>
                   )}

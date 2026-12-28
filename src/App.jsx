@@ -47,6 +47,7 @@ import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import AdminProducts from './pages/admin/AdminProducts.jsx';
 import AdminOrders from './pages/admin/AdminOrders.jsx';
 import AdminCategories from './pages/admin/AdminCategories.jsx';
+import AdminCategoryProducts from './pages/admin/AdminCategoryProducts.jsx';
 import AdminBanners from './pages/admin/AdminBanners.jsx';
 import AdminEnquiries from './pages/admin/AdminEnquiries.jsx';
 import AdminSubscribers from './pages/admin/AdminSubscribers.jsx';
@@ -252,6 +253,14 @@ function AppShell() {
             }
           />
           <Route
+            path="/admin/categories/:categorySlug"
+            element={
+              <AdminRoute>
+                <AdminCategoryProducts />
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/admin/banners"
             element={
               <AdminRoute>
@@ -304,6 +313,7 @@ function AppShell() {
           <Route path="/client/help" element={<Navigate to="/admin/help" replace />} />
           <Route path="/client/support" element={<Navigate to="/admin/support" replace />} />
           <Route path="/client/categories" element={<Navigate to="/admin/categories" replace />} />
+          <Route path="/client/categories/:categorySlug" element={<Navigate to="/admin/categories" replace />} />
           <Route path="/client/banners" element={<Navigate to="/admin/banners" replace />} />
           <Route path="/client/enquiries" element={<Navigate to="/admin/enquiries" replace />} />
           <Route path="/client/subscribers" element={<Navigate to="/admin/subscribers" replace />} />

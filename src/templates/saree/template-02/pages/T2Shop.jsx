@@ -104,6 +104,7 @@ const T2Shop = () => {
   const [visibleCount, setVisibleCount] = useState(3);
 
   const selectedCategory = searchParams.get('category') || '';
+  const selectedSubcategory = searchParams.get('subcategory') || '';
   const searchQuery = searchParams.get('search') || '';
   const selectedFabric = searchParams.get('fabric') || '';
   const selectedColor = searchParams.get('color') || '';
@@ -177,6 +178,7 @@ const T2Shop = () => {
         sort: sortBy,
       };
       if (selectedCategory) params.category = selectedCategory;
+      if (selectedSubcategory) params.subcategory = selectedSubcategory;
       if (searchQuery) params.search = searchQuery;
       if (selectedFabric) params.fabric = selectedFabric;
       if (selectedColor) params.color = selectedColor;
@@ -203,6 +205,7 @@ const T2Shop = () => {
     page,
     sortBy,
     selectedCategory,
+    selectedSubcategory,
     searchQuery,
     selectedFabric,
     selectedColor,
@@ -285,18 +288,32 @@ const T2Shop = () => {
   const handleCategoryBubble = (slug) => {
     const next = new URLSearchParams(searchParams);
     next.delete('page');
+    next.delete('subcategory');
     if (!slug || slug === selectedCategory) next.delete('category');
     else next.set('category', slug);
     setSearchParams(next);
   };
 
+  const handleSubcategoryPill = (subSlug) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('page');
+    if (!subSlug || subSlug === selectedSubcategory) next.delete('subcategory');
+    else next.set('subcategory', subSlug);
+    setSearchParams(next);
+  };
+
   const activeCategoryObj = categories.find((c) => c.slug === selectedCategory);
+  const activeSubcategories = Array.isArray(activeCategoryObj?.subcategories)
+    ? activeCategoryObj.subcategories
+    : [];
+  const activeSubcategoryObj = activeSubcategories.find((s) => s.slug === selectedSubcategory);
   const pageTitle = searchQuery
     ? `Search: "${searchQuery}"`
-    : activeCategoryObj?.name || (isBridal === 'true' ? 'Bridal Couture' : isBestSeller === 'true' ? 'Best Sellers' : isNewArrival === 'true' ? 'New Arrivals' : 'All Sarees');
+    : activeSubcategoryObj?.name || activeCategoryObj?.name || (isBridal === 'true' ? 'Bridal Couture' : isBestSeller === 'true' ? 'Best Sellers' : isNewArrival === 'true' ? 'New Arrivals' : 'All Sarees');
 
   const activeFilterCount = [
     selectedCategory,
+    selectedSubcategory,
     selectedFabric,
     selectedColor,
     selectedOccasion,
@@ -324,12 +341,18 @@ const T2Shop = () => {
               <span className="text-[#1B243B] font-medium truncate">{activeCategoryObj.name}</span>
             </>
           )}
+          {activeSubcategoryObj && (
+            <>
+              <span>/</span>
+              <span className="text-[#1B243B] font-semibold truncate">{activeSubcategoryObj.name}</span>
+            </>
+          )}
         </nav>
       </div>
 
-      {/* Circular Dynamic Category Thumbnail Bubbles */}
+      {/* Circular Dynamic Category Thumbnail Bubbles (mobile/tablet only — desktop header already shows main categories) */}
       {categories.length > 0 && (
-        <div className="w-full overflow-x-auto t2-no-scrollbar py-2.5 sm:py-4">
+        <div className="lg:hidden w-full overflow-x-auto t2-no-scrollbar py-2.5 sm:py-4">
           <div className="flex items-start justify-start sm:justify-center gap-4 sm:gap-7 px-4 sm:px-6 min-w-max">
             <button
               type="button"
@@ -389,16 +412,44 @@ const T2Shop = () => {
         </div>
       )}
 
-      {/* Compact Heading (visually hidden on mobile so sarees show immediately above the fold; kept for SEO + desktop) */}
-      <div className="sr-only md:not-sr-only md:max-w-2xl md:mx-auto md:px-5 md:pt-1 md:pb-5 md:text-center">
-        <h1 className="t2-heading text-[24px] lg:text-[28px] leading-tight">
-          {pageTitle}
-        </h1>
-        <p className="text-[12.5px] text-[#5A5D66] mt-1.5 leading-relaxed">
-          {activeCategoryObj?.description ||
-            'Timeless handwoven drapes crafted for weddings, festivals, and heirloom moments.'}
-        </p>
-      </div>
+      {/* Sub-Category Pills when a Main Category with sub-categories is active */}
+      {activeCategoryObj && activeSubcategories.length > 0 && (
+        <div className="w-full overflow-x-auto t2-no-scrollbar border-t lg:border-t-0 border-[#ECE7DC] bg-[#FBF8EE]/60 lg:bg-transparent py-2 lg:py-3 px-4 sm:px-6">
+          <div className="flex items-center justify-start sm:justify-center gap-2 min-w-max">
+            <button
+              type="button"
+              onClick={() => handleSubcategoryPill('')}
+              className={`px-3 py-1 text-[10.5px] uppercase tracking-[0.1em] border transition cursor-pointer ${
+                !selectedSubcategory
+                  ? 'border-[#1B243B] bg-[#1B243B] text-white font-semibold'
+                  : 'border-[#D9D2C5] bg-white text-[#5A5D66] hover:border-[#1B243B]'
+              }`}
+            >
+              All {activeCategoryObj.name}
+            </button>
+            {activeSubcategories.map((sub) => {
+              const active = selectedSubcategory === sub.slug;
+              return (
+                <button
+                  key={sub._id || sub.slug}
+                  type="button"
+                  onClick={() => handleSubcategoryPill(sub.slug)}
+                  className={`px-3 py-1 text-[10.5px] uppercase tracking-[0.1em] border transition cursor-pointer ${
+                    active
+                      ? 'border-[#1B243B] bg-[#1B243B] text-white font-semibold'
+                      : 'border-[#D9D2C5] bg-white text-[#5A5D66] hover:border-[#1B243B]'
+                  }`}
+                >
+                  {sub.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* SEO-only Heading (no duplicate visible category title or description on mobile or desktop) */}
+      <h1 className="sr-only">{pageTitle}</h1>
 
       {/* Solid Crisp Sticky Utility Bar (zero translucency / zero image bleed-through) */}
       <div
@@ -429,12 +480,12 @@ const T2Shop = () => {
         </div>
       </div>
 
-      {/* Edge-to-Edge Zero-Gap Editorial Portrait Product Wall (2-col tall cards on mobile, 3-col on desktop) */}
+      {/* Edge-to-Edge Zero-Gap Editorial Portrait Product Wall (2-col mobile untouched, 4-col desktop so photo + title + price fit in one frame) */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0">
-          {[...Array(9)].map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-0">
+          {[...Array(8)].map((_, i) => (
             <div key={i} className="space-y-2.5 bg-white">
-              <div className="aspect-[2/3] sm:aspect-[3/4] bg-[#F3EFE8] animate-pulse" />
+              <div className="aspect-[2/3] sm:aspect-[3/4] lg:aspect-[4/5] bg-[#F3EFE8] animate-pulse" />
               <div className="px-2.5 pb-3 space-y-1.5">
                 <div className="h-3 w-4/5 bg-[#F3EFE8] animate-pulse" />
                 <div className="h-3 w-1/3 bg-[#F3EFE8] animate-pulse" />
@@ -453,7 +504,7 @@ const T2Shop = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-0 bg-white">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-0 bg-white">
           {products.map((product) => (
             <T2ProductCard key={product._id || product.slug} product={product} />
           ))}

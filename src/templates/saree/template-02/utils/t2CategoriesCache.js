@@ -3,7 +3,12 @@ import { categoryApi } from '../../../../services/api.js';
 let cachedCategories = null;
 let cachedAt = 0;
 let inflightPromise = null;
-const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const CACHE_TTL_MS = 20 * 1000; // 20 seconds so newly added sub-categories appear quickly
+
+export const invalidateT2CategoriesCache = () => {
+  cachedCategories = null;
+  cachedAt = 0;
+};
 
 /**
  * Shared in-memory cache + in-flight de-duplication for active categories.

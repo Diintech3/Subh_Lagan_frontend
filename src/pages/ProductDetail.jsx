@@ -166,7 +166,15 @@ const ProductDetail = () => {
           <Breadcrumb
             items={[
               { label: 'Shop', link: '/shop' },
-              { label: product.category?.name || 'Sarees', link: `/shop?category=${product.category?.slug}` },
+              { label: product.category?.name || 'Sarees', link: `/shop?category=${product.category?.slug || ''}` },
+              ...(product.subcategory?.name
+                ? [
+                    {
+                      label: product.subcategory.name,
+                      link: `/shop?category=${encodeURIComponent(product.category?.slug || '')}&subcategory=${encodeURIComponent(product.subcategory.slug)}`,
+                    },
+                  ]
+                : []),
               { label: product.name },
             ]}
           />

@@ -64,8 +64,8 @@ const T2ProductCard = ({ product }) => {
       onMouseLeave={() => setHovered(false)}
       className="group flex flex-col w-full h-full bg-white"
     >
-      {/* Tall Editorial Portrait Photo — 2:3 on mobile (matches Twamev so full dress shows cleanly) */}
-      <div className="relative aspect-[2/3] sm:aspect-[3/4] w-full overflow-hidden bg-[#ECE6DC]">
+      {/* Tall Editorial Portrait Photo — 2:3 on mobile untouched; 4:5 on desktop so full photo + title + price fit in one frame */}
+      <div className="relative aspect-[2/3] sm:aspect-[3/4] lg:aspect-[4/5] w-full overflow-hidden bg-[#ECE6DC]">
         <img
           src={hovered ? secondaryImage : primaryImage}
           alt={product.name}
@@ -91,7 +91,7 @@ const T2ProductCard = ({ product }) => {
       </div>
 
       {/* Clean White Metadata Row Below Image (zero scrim covering the dress) */}
-      <div className="px-2.5 sm:px-3.5 pt-2.5 pb-3 flex flex-col gap-1.5 flex-1">
+      <div className="px-2.5 sm:px-3 pt-2 pb-2.5 flex flex-col gap-1 flex-1">
         <p className="text-[10.5px] sm:text-[11.5px] uppercase tracking-[0.06em] font-medium text-[#3C4355] leading-snug line-clamp-2 min-h-[2.6em]">
           {product.name}
         </p>

@@ -63,6 +63,7 @@ const Shop = () => {
 
   // Extract query filters from URL
   const selectedCategory = searchParams.get('category') || '';
+  const selectedSubcategory = searchParams.get('subcategory') || '';
   const searchQuery = searchParams.get('search') || '';
   const selectedFabric = searchParams.get('fabric') || '';
   const selectedColor = searchParams.get('color') || '';
@@ -114,6 +115,7 @@ const Shop = () => {
         sort: sortBy,
       };
       if (selectedCategory) params.category = selectedCategory;
+      if (selectedSubcategory) params.subcategory = selectedSubcategory;
       if (searchQuery) params.search = searchQuery;
       if (selectedFabric) params.fabric = selectedFabric;
       if (selectedColor) params.color = selectedColor;
@@ -136,7 +138,7 @@ const Shop = () => {
     } finally {
       setLoading(false);
     }
-  }, [store?.slug, page, sortBy, selectedCategory, searchQuery, selectedFabric, selectedColor, selectedOccasion, minPrice, maxPrice, isBridal, isBestSeller, isNewArrival]);
+  }, [store?.slug, page, sortBy, selectedCategory, selectedSubcategory, searchQuery, selectedFabric, selectedColor, selectedOccasion, minPrice, maxPrice, isBridal, isBestSeller, isNewArrival]);
 
   // Fetch Products whenever URL search params change
   useEffect(() => {
@@ -146,6 +148,9 @@ const Shop = () => {
 
   const handleFilterChange = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
+    if (key === 'category') {
+      newParams.delete('subcategory');
+    }
     if (value) {
       newParams.set(key, value);
     } else {
@@ -175,8 +180,12 @@ const Shop = () => {
 
   // Compute real context-aware heading from active URL filters
   const matchedCategory = categories.find((c) => c.slug === selectedCategory || c._id === selectedCategory);
+  const matchedSubcategories = Array.isArray(matchedCategory?.subcategories) ? matchedCategory.subcategories : [];
+  const matchedSubcategory = matchedSubcategories.find((s) => s.slug === selectedSubcategory || s._id === selectedSubcategory);
   const pageTitle = searchQuery
     ? `Search: "${searchQuery}"`
+    : matchedSubcategory?.name
+    ? `${matchedCategory?.name} — ${matchedSubcategory.name}`
     : matchedCategory?.name
     ? matchedCategory.name
     : selectedCategory
@@ -198,6 +207,7 @@ const Shop = () => {
   // Build removable active filter chips
   const activeChips = [
     selectedCategory && { key: 'category', label: matchedCategory?.name || selectedCategory },
+    selectedSubcategory && { key: 'subcategory', label: matchedSubcategory?.name || selectedSubcategory },
     selectedOccasion && { key: 'occasion', label: selectedOccasion },
     selectedFabric && { key: 'fabric', label: selectedFabric },
     selectedColor && { key: 'color', label: selectedColor },
@@ -227,6 +237,36 @@ const Shop = () => {
       </div>
 
       <div className="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-6 pt-2.5 sm:pt-4 min-w-0">
+        {matchedCategory && matchedSubcategories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-2.5 mb-2.5 border-b border-stone-200/80 no-scrollbar">
+            <button
+              type="button"
+              onClick={() => handleFilterChange('subcategory', '')}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition cursor-pointer ${
+                !selectedSubcategory
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-white text-stone-700 border-stone-300 hover:border-primary'
+              }`}
+            >
+              All {matchedCategory.name}
+            </button>
+            {matchedSubcategories.map((sub) => (
+              <button
+                key={sub._id || sub.slug}
+                type="button"
+                onClick={() => handleFilterChange('subcategory', sub.slug)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition cursor-pointer ${
+                  selectedSubcategory === sub.slug
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-white text-stone-700 border-stone-300 hover:border-primary'
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Top Control Bar: Tight Single Row */}
         <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-3.5 border-b border-stone-200">
           <div className="flex items-center gap-2 min-w-0">

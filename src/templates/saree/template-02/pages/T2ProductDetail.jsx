@@ -279,6 +279,19 @@ const T2ProductDetail = () => {
               </Link>
             </>
           )}
+          {product.subcategory?.name && (
+            <>
+              <span>/</span>
+              <Link
+                to={linkTo(
+                  `/shop?category=${encodeURIComponent(product.category?.slug || '')}&subcategory=${encodeURIComponent(product.subcategory.slug)}`
+                )}
+                className="hover:underline"
+              >
+                {product.subcategory.name}
+              </Link>
+            </>
+          )}
           <span>/</span>
           <span className="text-[#1B243B] truncate max-w-[220px] sm:max-w-none">{product.name}</span>
         </nav>

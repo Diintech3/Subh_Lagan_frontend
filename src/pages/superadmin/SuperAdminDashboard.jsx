@@ -1221,7 +1221,7 @@ const SuperAdminDashboard = () => {
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-stone-600 font-medium">Cloudinary CDN</span>
+                        <span className="text-stone-600 font-medium">Cloudflare R2 Storage</span>
                         <span className="font-bold text-emerald-700 flex items-center gap-1">
                           <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Synced
                         </span>

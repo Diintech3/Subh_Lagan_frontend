@@ -189,68 +189,11 @@ export const managementApi = {
   impersonateUser: (id) => api.post(`/management/impersonate/${id}`),
 };
 
-// Cloudinary Direct Config for high-speed client gallery uploads
-const CLOUDINARY_CONFIG = {
-  cloudName: 'dpa4crgv5',
-  apiKey: '224249444435518',
-  apiSecret: 'FLe2tz1IrHNqTYx9KJ0sfOrtWGc',
-  folder: 'subh_lagan_sarees',
-};
-
-async function sha1Hex(str) {
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
-    const enc = new TextEncoder();
-    const hash = await window.crypto.subtle.digest('SHA-1', enc.encode(str));
-    return Array.from(new Uint8Array(hash))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  return '';
-}
-
-// Upload API (Direct high-speed Cloudinary upload with backend fallback)
+// Upload API (Server-side Cloudflare R2 storage — zero storage secrets exposed to browser)
 export const uploadApi = {
+  getStatus: () => api.get('/upload/status'),
+
   uploadImage: async (formData) => {
-    // 1. Direct high-speed Cloudinary upload (bypasses server timeouts / 500 errors)
-    try {
-      const file = formData.get('image') || formData.get('file');
-      if (file) {
-        const timestamp = Math.floor(Date.now() / 1000);
-        const folder = CLOUDINARY_CONFIG.folder;
-        const stringToSign = `folder=${folder}&timestamp=${timestamp}${CLOUDINARY_CONFIG.apiSecret}`;
-        const signature = await sha1Hex(stringToSign);
-
-        const cloudFormData = new FormData();
-        cloudFormData.append('file', file);
-        cloudFormData.append('api_key', CLOUDINARY_CONFIG.apiKey);
-        cloudFormData.append('timestamp', timestamp);
-        cloudFormData.append('folder', folder);
-        cloudFormData.append('signature', signature);
-
-        const res = await fetch(
-          `https://api.cloudinary.com/v1_1/${CLOUDINARY_CONFIG.cloudName}/image/upload`,
-          {
-            method: 'POST',
-            body: cloudFormData,
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          return {
-            success: true,
-            url: data.secure_url,
-            public_id: data.public_id,
-            format: data.format,
-            bytes: data.bytes,
-          };
-        }
-      }
-    } catch (directErr) {
-      console.warn('Direct Cloudinary upload failed, falling back to backend:', directErr);
-    }
-
-    // 2. Fallback to backend /upload
     return api.post('/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -343,6 +286,15 @@ export const whatsAiApi = {
   resolveConversation: (conversationId) => api.put(`/whatsai/inbox/conversations/${conversationId}/resolve`),
   assignConversation: (conversationId, assignedAgent) =>
     api.patch(`/whatsai/inbox/conversations/${conversationId}/assign`, { assignedAgent }),
+
+  // Automations, Segments, Approval Queue & Logs
+  getAutomationOverview: () => api.get('/whatsai/automations/overview'),
+  syncAutomationTemplates: () => api.post('/whatsai/automations/sync-templates'),
+  updateAutomationRule: (id, data) => api.put(`/whatsai/automations/rules/${id}`, data),
+  testAutomationRule: (id, phone) => api.post(`/whatsai/automations/rules/${id}/test`, { phone }),
+  approveAutomationQueueItem: (id, data) => api.post(`/whatsai/automations/queue/${id}/approve`, data),
+  dismissAutomationQueueItem: (id) => api.post(`/whatsai/automations/queue/${id}/dismiss`),
+  broadcastToSegmentNow: (data) => api.post('/whatsai/automations/broadcast-now', data),
 };
 
 export default api;

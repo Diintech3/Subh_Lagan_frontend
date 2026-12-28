@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useWishlist } from '../../context/WishlistContext.jsx';
 import { useStore } from '../../context/StoreContext.jsx';
+import { categoryApi } from '../../services/api.js';
 import { triggerGoogleAuth } from '../../utils/googleAuth.js';
 import toast from 'react-hot-toast';
 import LoginModal from './LoginModal.jsx';
@@ -35,6 +36,22 @@ const Navbar = () => {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [headerBottom, setHeaderBottom] = useState(88);
+  const [dynamicCategories, setDynamicCategories] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    categoryApi
+      .getCategories()
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.categories)) {
+          setDynamicCategories(res.categories.filter((c) => c.status !== 'inactive'));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const headerRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -132,18 +149,7 @@ const Navbar = () => {
   };
 
   const getNavLinks = () => {
-    if (!isBoutiqueStore) {
-      return [
-        { name: 'Home', path: '/' },
-        { name: 'All Sarees', path: '/shop' },
-        { name: 'Banarasi', path: '/shop?category=banarasi-sarees' },
-        { name: 'Kanjivaram', path: '/shop?category=kanjivaram-sarees' },
-        { name: 'Bridal Couture', path: '/shop?isBridal=true' },
-        { name: 'Pure Silk', path: '/shop?fabric=Pure+Katan+Silk' },
-        { name: 'About Us', path: '/about' },
-        { name: 'Contact', path: '/contact' },
-      ];
-    }
+    const basePrefix = isBoutiqueStore ? `/store/${store.slug}` : '';
 
     if (isJewelleryStore) {
       return [
@@ -172,15 +178,20 @@ const Navbar = () => {
       ];
     }
 
+    const catLinks = dynamicCategories.slice(0, 4).map((cat) => ({
+      name: cat.name,
+      path: `${basePrefix}/shop?category=${encodeURIComponent(cat.slug)}`,
+      subcategories: Array.isArray(cat.subcategories) ? cat.subcategories : [],
+      slug: cat.slug,
+    }));
+
     return [
-      { name: 'Home', path: `/store/${store.slug}` },
-      { name: 'All Sarees', path: `/store/${store.slug}/shop` },
-      { name: 'Banarasi', path: `/store/${store.slug}/shop?category=banarasi-sarees` },
-      { name: 'Kanjivaram', path: `/store/${store.slug}/shop?category=kanjivaram-sarees` },
-      { name: 'Bridal Couture', path: `/store/${store.slug}/shop?isBridal=true` },
-      { name: 'Pure Silk', path: `/store/${store.slug}/shop?fabric=Pure+Katan+Silk` },
-      { name: 'About Us', path: `/store/${store.slug}/about` },
-      { name: 'Contact', path: `/store/${store.slug}/contact` },
+      { name: 'Home', path: basePrefix || '/' },
+      { name: 'All Products', path: `${basePrefix}/shop` },
+      ...catLinks,
+      { name: 'Bridal Couture', path: `${basePrefix}/shop?isBridal=true` },
+      { name: 'About Us', path: `${basePrefix}/about` },
+      { name: 'Contact', path: `${basePrefix}/contact` },
     ];
   };
 
@@ -252,6 +263,41 @@ const Navbar = () => {
           <nav className="hidden lg:flex items-center space-x-2.5 xl:space-x-4 2xl:space-x-6 text-[11px] xl:text-xs 2xl:text-[13px] font-bold uppercase tracking-wider text-stone-800 whitespace-nowrap">
             {navLinks.map((link) => {
               const active = isLinkActive(link.path);
+              const subs = Array.isArray(link.subcategories) ? link.subcategories : [];
+              if (subs.length > 0) {
+                const basePrefix = isBoutiqueStore ? `/store/${store.slug}` : '';
+                return (
+                  <div key={link.name} className="relative group">
+                    <Link
+                      to={link.path}
+                      className={`py-1.5 inline-flex items-center gap-1 transition-colors duration-150 relative ${
+                        active
+                          ? 'text-primary font-black'
+                          : 'hover:text-primary text-stone-700'
+                      }`}
+                    >
+                      <span>{link.name}</span>
+                      <ChevronDown className="w-3 h-3 opacity-70 transition-transform group-hover:rotate-180" />
+                      {active && (
+                        <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-primary rounded-full"></span>
+                      )}
+                    </Link>
+                    <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 z-50 min-w-[180px]">
+                      <div className="bg-white rounded-xl border border-gold/40 shadow-xl py-1.5 overflow-hidden">
+                        {subs.map((sub) => (
+                          <Link
+                            key={sub._id || sub.slug}
+                            to={`${basePrefix}/shop?category=${encodeURIComponent(link.slug)}&subcategory=${encodeURIComponent(sub.slug)}`}
+                            className="block px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-stone-700 hover:bg-cream hover:text-primary transition"
+                          >
+                            {sub.name}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <Link
                   key={link.name}

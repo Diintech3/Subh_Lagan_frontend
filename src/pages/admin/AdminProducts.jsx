@@ -28,28 +28,40 @@ const AdminProducts = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const requestedCategory = searchParams.get('category');
+  const requestedSubcategory = searchParams.get('subcategory');
+  const requestedEditId = searchParams.get('edit');
 
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(requestedCategory || 'all');
+  const [selectedCategory, setSelectedCategory] = useState(
+    requestedTab === 'add' ? 'all' : requestedCategory || 'all'
+  );
+  const [selectedSubcategory, setSelectedSubcategory] = useState(
+    requestedTab === 'add' ? 'all' : requestedSubcategory || 'all'
+  );
   const [stockFilter, setStockFilter] = useState('all');
 
   // Default to 'inventory' so all uploaded sarees are immediately visible!
-  const [activeTab, setActiveTab] = useState(requestedTab === 'add' ? 'add' : 'inventory');
+  const [activeTab, setActiveTab] = useState(
+    requestedTab === 'add' || requestedEditId ? 'add' : 'inventory'
+  );
   const [editingProduct, setEditingProduct] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Sync category filter if URL ?category= changes
+  // Sync category/subcategory filter if URL changes (only in inventory view)
   useEffect(() => {
+    if (requestedTab === 'add' || requestedEditId) return;
     if (requestedCategory) {
       setSelectedCategory(requestedCategory);
       setActiveTab('inventory');
     }
-  }, [requestedCategory]);
+    setSelectedSubcategory(requestedSubcategory || 'all');
+  }, [requestedCategory, requestedSubcategory, requestedTab, requestedEditId]);
 
   // Form State (Title, Category, Price, Discount Price, Stock, Specs, Description, Highlights)
   const initialForm = {
     name: '',
     category: '',
+    subcategory: '',
     price: '',
     discountPrice: '',
     stock: '10',
@@ -77,8 +89,24 @@ const AdminProducts = () => {
       const res = await categoryApi.getCategories();
       if (res.success && res.categories) {
         setCategories(res.categories);
-        if (!formData.category && res.categories.length > 0) {
-          setFormData((prev) => ({ ...prev, category: res.categories[0]._id }));
+        if (!requestedEditId && !formData.category && res.categories.length > 0) {
+          const pickedCat =
+            (requestedTab === 'add' && requestedCategory
+              ? res.categories.find(
+                  (c) => c._id === requestedCategory || c.slug === requestedCategory
+                )
+              : null) || res.categories[0];
+          const pickedSub =
+            (requestedTab === 'add' && requestedSubcategory
+              ? pickedCat.subcategories?.find(
+                  (s) => s._id === requestedSubcategory || s.slug === requestedSubcategory
+                )
+              : null) || pickedCat.subcategories?.[0];
+          setFormData((prev) => ({
+            ...prev,
+            category: pickedCat._id,
+            subcategory: pickedSub?._id || '',
+          }));
         }
       }
     } catch (err) {
@@ -92,6 +120,7 @@ const AdminProducts = () => {
       const params = { limit: 100 };
       if (search.trim()) params.search = search.trim();
       if (selectedCategory !== 'all') params.category = selectedCategory;
+      if (selectedSubcategory !== 'all') params.subcategory = selectedSubcategory;
 
       if (user && user.storeName) {
         params.store = user.storeName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
@@ -125,13 +154,34 @@ const AdminProducts = () => {
       fetchProducts();
     }, 250);
     return () => clearTimeout(timer);
-  }, [search, selectedCategory, stockFilter]);
+  }, [search, selectedCategory, selectedSubcategory, stockFilter]);
+
+  // Open specific product straight into Edit Form when ?edit=<id> is passed (e.g. from /admin/categories/:slug)
+  useEffect(() => {
+    if (!requestedEditId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await productApi.getProduct(requestedEditId);
+        if (!cancelled && res?.success && res.product) {
+          handleOpenEdit(res.product);
+        }
+      } catch (err) {
+        if (!cancelled) toast.error(err.message || 'Could not load product for editing');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedEditId]);
 
   const handleOpenAdd = () => {
     setEditingProduct(null);
+    const firstCat = categories[0];
     setFormData({
       ...initialForm,
-      category: categories[0]?._id || '',
+      category: firstCat?._id || '',
+      subcategory: firstCat?.subcategories?.[0]?._id || '',
     });
     setImages([]);
     setActiveTab('add');
@@ -140,9 +190,12 @@ const AdminProducts = () => {
 
   const handleOpenEdit = (prod) => {
     setEditingProduct(prod);
+    const catId = prod.category?._id || prod.category || '';
+    const subId = prod.subcategory?._id || prod.subcategory || '';
     setFormData({
       name: prod.name || '',
-      category: prod.category?._id || prod.category || '',
+      category: catId,
+      subcategory: subId,
       price: prod.price || '',
       discountPrice: prod.discountPrice || '',
       stock: prod.stock !== undefined && prod.stock !== null ? String(prod.stock) : '10',
@@ -164,9 +217,11 @@ const AdminProducts = () => {
 
   const handleCancelEdit = () => {
     setEditingProduct(null);
+    const firstCat = categories[0];
     setFormData({
       ...initialForm,
-      category: categories[0]?._id || '',
+      category: firstCat?._id || '',
+      subcategory: firstCat?.subcategories?.[0]?._id || '',
     });
     setImages([]);
   };
@@ -229,8 +284,8 @@ const AdminProducts = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.price || !formData.category) {
-      toast.error('Name, Price, and Category are required');
+    if (!formData.name || !formData.price || !formData.category || !formData.subcategory) {
+      toast.error('Title, Price, Main Category, and Sub-Category are all required');
       return;
     }
 
@@ -252,6 +307,7 @@ const AdminProducts = () => {
       const payload = {
         name: formData.name,
         category: formData.category,
+        subcategory: formData.subcategory,
         price: Number(formData.price),
         discountPrice: formData.discountPrice ? Number(formData.discountPrice) : undefined,
         sku: editingProduct?.sku || `SLS-${Date.now().toString(36).toUpperCase()}`,
@@ -280,9 +336,11 @@ const AdminProducts = () => {
         if (res.success) {
           toast.success('Saree product updated successfully');
           setEditingProduct(null);
+          const firstCat = categories[0];
           setFormData({
             ...initialForm,
-            category: categories[0]?._id || '',
+            category: firstCat?._id || '',
+            subcategory: firstCat?.subcategories?.[0]?._id || '',
           });
           setImages([]);
           fetchProducts();
@@ -292,9 +350,11 @@ const AdminProducts = () => {
         const res = await adminApi.createProduct(payload);
         if (res.success) {
           toast.success('New saree product published successfully');
+          const firstCat = categories[0];
           setFormData({
             ...initialForm,
-            category: categories[0]?._id || '',
+            category: firstCat?._id || '',
+            subcategory: firstCat?.subcategories?.[0]?._id || '',
           });
           setImages([]);
           fetchProducts();
@@ -371,8 +431,8 @@ const AdminProducts = () => {
 
             {/* Direct Form */}
             <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-5 text-xs">
-              {/* Row 1: Name & Category */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Row 1: Name, Main Category & Sub-Category (mandatory) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">
                     Saree Title *
@@ -389,12 +449,20 @@ const AdminProducts = () => {
 
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">
-                    Category *
+                    Main Category *
                   </label>
                   <select
                     required
                     value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(e) => {
+                      const nextCatId = e.target.value;
+                      const found = categories.find((c) => c._id === nextCatId);
+                      setFormData({
+                        ...formData,
+                        category: nextCatId,
+                        subcategory: found?.subcategories?.[0]?._id || '',
+                      });
+                    }}
                     className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white text-sm font-medium"
                   >
                     <option value="" disabled>
@@ -406,6 +474,43 @@ const AdminProducts = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    Sub-Category *
+                  </label>
+                  {(() => {
+                    const activeCatObj = categories.find((c) => c._id === formData.category);
+                    const subList = activeCatObj?.subcategories || [];
+                    if (formData.category && subList.length === 0) {
+                      return (
+                        <div className="p-2 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
+                          No sub-category yet for <strong>{activeCatObj?.name}</strong>.{' '}
+                          <a href="/admin/categories" className="font-bold underline text-primary">
+                            Create one first
+                          </a>
+                        </div>
+                      );
+                    }
+                    return (
+                      <select
+                        required
+                        value={formData.subcategory}
+                        onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
+                        className="w-full p-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white text-sm font-medium"
+                      >
+                        <option value="" disabled>
+                          Select Sub-Category
+                        </option>
+                        {subList.map((sub) => (
+                          <option key={sub._id} value={sub._id}>
+                            {sub.name}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -710,9 +815,11 @@ const AdminProducts = () => {
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedCategory(val);
+                    setSelectedSubcategory('all');
                     const next = new URLSearchParams(searchParams);
                     if (val === 'all') next.delete('category');
                     else next.set('category', val);
+                    next.delete('subcategory');
                     setSearchParams(next, { replace: true });
                   }}
                   className="py-2 px-3 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white"
@@ -724,6 +831,34 @@ const AdminProducts = () => {
                     </option>
                   ))}
                 </select>
+
+                {/* Sub-Category Dropdown (shown when a Main Category is selected) */}
+                {selectedCategory !== 'all' && (() => {
+                  const activeCat = categories.find((c) => c.slug === selectedCategory);
+                  const subs = activeCat?.subcategories || [];
+                  if (subs.length === 0) return null;
+                  return (
+                    <select
+                      value={selectedSubcategory}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedSubcategory(val);
+                        const next = new URLSearchParams(searchParams);
+                        if (val === 'all') next.delete('subcategory');
+                        else next.set('subcategory', val);
+                        setSearchParams(next, { replace: true });
+                      }}
+                      className="py-2 px-3 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary bg-white"
+                    >
+                      <option value="all">All {activeCat?.name} Sub-Categories</option>
+                      {subs.map((sub) => (
+                        <option key={sub._id} value={sub.slug}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                })()}
 
                 {/* Stock Filter */}
                 <select
@@ -800,9 +935,18 @@ const AdminProducts = () => {
 
                           {/* Category */}
                           <td className="py-3.5 px-4">
-                            <span className="font-bold text-stone-900 text-xs">
-                              {prod.category?.name || 'Saree'}
+                            <span className="font-bold text-stone-900 text-xs block">
+                              {prod.category?.name || 'Unassigned'}
                             </span>
+                            {prod.subcategory?.name ? (
+                              <span className="text-[10px] font-semibold text-primary">
+                                {prod.subcategory.name}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold text-amber-700">
+                                Needs Sub-Category
+                              </span>
+                            )}
                           </td>
 
                           {/* Price */}
